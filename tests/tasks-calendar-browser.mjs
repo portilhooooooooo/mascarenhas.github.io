@@ -59,19 +59,10 @@ try {
   assert.equal(await page.locator('.tcal-count').count(), 0);
   assert.equal(await page.locator('.tcal-kanban-empty').count(), 0);
   log('Sem faixa ou filtro de tarefas sem data');
-  // Os prazos de sábado e domingo não desaparecem: ficam no filtro e no mês.
-  const weekendCount = Number((await page.locator('option[value="weekend"]').innerText()).match(/\((\d+)\)/)[1]);
-  await page.getByLabel('Prazo', {exact:true}).selectOption('weekend');
-  assert.equal(await page.locator('.tcal-weekend-items .tcal-item').count(), weekendCount);
-  assert.equal(await page.locator('.tcal-kanban-column').count(), 0);
-  if (weekendCount) {
-    await page.locator('.tcal-weekend-items .tcal-item').first().click();
-    await page.locator('.task-card-shell[role="dialog"]').waitFor();
-    await page.keyboard.press('Escape');
-    await page.locator('.task-card-shell[role="dialog"]').waitFor({state:'detached'});
-  }
-  await page.getByLabel('Prazo', {exact:true}).selectOption('dated');
-  log('Fim de semana acessível sem colunas no Kanban');
+  // Weekly keeps five columns; weekend deadlines are visible without a separate filter.
+  assert.equal(await page.locator('.tcal-deadline-filter').count(), 0);
+  assert.equal(await page.locator('.tcal-kanban-column').count(), 5);
+  log('Sem seletor de dias úteis/fim de semana');
 
   await page.getByRole('button', { name: 'Monthly' }).click();
   await page.locator('.tcal-monthly').waitFor();
