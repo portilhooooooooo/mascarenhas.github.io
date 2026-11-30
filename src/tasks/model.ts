@@ -67,6 +67,7 @@ export const TASK_TYPE_LABELS: Record<string, string> = {
   contestacao: 'Validação de Contestação',
   defesa: 'Validação de Defesa',
   reagendamento: 'Validação de Reagendamento',
+  conferencia_cadastral: 'Conferência Cadastral',
 };
 
 export const TASK_STATE_ORDER: TaskStateKey[] = ['urgent', 'overdue', 'pending', 'on_time'];
