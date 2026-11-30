@@ -16,7 +16,8 @@ export function CreateTaskModal({api,onClose,onCreated}:Props) {
   const [notice,setNotice]=useState<string|null>(null);
   const input=useRef<HTMLInputElement>(null);
   const intent=useRef<{key:string;signature:string}|null>(null);
-  const readOnly=Boolean((window as Window & { MBA_STAGE_READ_BRIDGE?: {readonly?:boolean} }).MBA_STAGE_READ_BRIDGE?.readonly);
+  const bridge=(window as Window & { MBA_STAGE_READ_BRIDGE?: {readonly?:boolean; manualTaskCreation?:boolean} }).MBA_STAGE_READ_BRIDGE;
+  const readOnly=Boolean(bridge?.readonly && !bridge.manualTaskCreation);
   useEffect(()=>{
     const handle=(event:KeyboardEvent)=>{if(event.key==='Escape'&&!busy)onClose();};
     window.addEventListener('keydown',handle);
