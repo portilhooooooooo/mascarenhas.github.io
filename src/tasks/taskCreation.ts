@@ -1,18 +1,14 @@
 // Stable task names shared by the card and the downloadable import template.
-// Automatic/specialized flows must not be created via the generic manual intake.
+// Protocol intake stays linked to the canonical Talisman queue.
 export const DEADLINE_CATALOG = [
   { id: 'liminar', label: 'Validação de Liminar', manual: true },
   { id: 'defesa', label: 'Validação de Defesa', manual: true },
-  { id: 'encerramento', label: 'Fluxo de Encerramento', manual: false },
-  { id: 'comprovante_pagamento', label: 'Validação de Pagamento', manual: false },
+  { id: 'encerramento', label: 'Fluxo de Encerramento', manual: true },
+  { id: 'comprovante_pagamento', label: 'Validação de Pagamento', manual: true },
+  { id: 'motivo_derrota', label: 'Cadastro de Motivo Derrota', manual: true },
+  { id: 'acordos', label: 'Saneamento de Acordos', manual: true },
+  { id: 'conferencia_cadastral', label: 'Conferência Cadastral', manual: true },
   { id: 'protocolo', label: 'Protocolo', manual: false },
-  { id: 'motivo_derrota', label: 'Cadastro de Motivo Derrota', manual: false },
-  { id: 'acordos', label: 'Saneamento de Acordos', manual: false },
-  { id: 'bloqueio', label: 'Validação de Bloqueio', manual: false },
-  { id: 'citacao', label: 'Validação de Citação', manual: false },
-  { id: 'contestacao', label: 'Validação de Contestação', manual: false },
-  { id: 'reagendamento', label: 'Validação de Reagendamento', manual: false },
-  { id: 'conferencia_cadastral', label: 'Conferência Cadastral', manual: false },
 ] as const;
 export type IntakeRow = { cnj: string; type: string; priority: string; deadline: string };
 
@@ -62,7 +58,7 @@ function validDeadline(value: unknown, xlsx?: Spreadsheet) {
 function normalizedRow(cnj: unknown, type: unknown, priority: unknown, deadline: unknown, xlsx?: Spreadsheet): IntakeRow {
   const catalog = DEADLINE_CATALOG.find(item => key(item.label)===key(type)||key(item.id)===key(type));
   if (!catalog) throw new Error('Nome de prazo inválido.');
-  if (!catalog.manual) throw new Error(catalog.label+' exige o fluxo específico, ainda não habilitado nesta criação.');
+  if (!catalog.manual) throw new Error('Protocolo é publicado pelo Talisman.');
   const p = ({baixa:'low',media:'medium',alta:'high',low:'low',medium:'medium',high:'high'} as Record<string,string>)[key(priority)];
   if (!p) throw new Error('Prioridade deve ser Baixa, Média ou Alta.');
   return {cnj:canonicalCnj(cnj),type:catalog.id,priority:p,deadline:validDeadline(deadline,xlsx)};
@@ -101,9 +97,9 @@ export function exportTemplate() {
   const xlsx=spreadsheet(), book=xlsx.utils.book_new();
   const input=xlsx.utils.aoa_to_sheet([['Processo','Prazo','Prioridade','Data limite']]);
   input['!cols']=[{wch:30},{wch:36},{wch:16},{wch:18}];
-  const names=xlsx.utils.aoa_to_sheet([['Nome do prazo','Disponibilidade'],...DEADLINE_CATALOG.map(item=>[item.label,item.manual?'Criação manual':'Fluxo específico'])]);
+  const names=xlsx.utils.aoa_to_sheet([['Nome do prazo','Disponibilidade'],...DEADLINE_CATALOG.map(item=>[item.label,item.manual?'Criação manual':'Fila Talisman'])]);
   names['!cols']=[{wch:36},{wch:28}];
-  const instructions=xlsx.utils.aoa_to_sheet([['Preenchimento'],['Uma linha por processo e prazo.'],['Repita o processo em outra linha para outro tipo de prazo.'],['Use o nome exato do prazo da aba Prazos.'],['Prioridade: Baixa, Média ou Alta.'],['Data limite: DD/MM/AAAA ou AAAA-MM-DD.'],['CNJ como texto, com 20 dígitos, preferencialmente formatado.'],['Prazos de fluxo específico não podem ser criados por esta importação.']]);
+  const instructions=xlsx.utils.aoa_to_sheet([['Preenchimento'],['Uma linha por processo e prazo.'],['Repita o processo em outra linha para outro tipo de prazo.'],['Use o nome exato do prazo da aba Prazos.'],['Prioridade: Baixa, Média ou Alta.'],['Data limite: DD/MM/AAAA ou AAAA-MM-DD.'],['CNJ como texto, com 20 dígitos, preferencialmente formatado.'],['Protocolos são publicados pelo Talisman.']]);
   instructions['!cols']=[{wch:95}];
   xlsx.utils.book_append_sheet(book,input,'Importação');xlsx.utils.book_append_sheet(book,names,'Prazos');xlsx.utils.book_append_sheet(book,instructions,'Instruções');
   xlsx.writeFile(book,'modelo-prazos-backoffice.xlsx');
