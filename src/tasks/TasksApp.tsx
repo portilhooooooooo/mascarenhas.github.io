@@ -35,6 +35,7 @@ import {
 } from './renderers';
 import { LiminarRenderer } from './LiminarRenderer';
 import { ProtocolCollectionRenderer } from './ProtocolCollectionRenderer';
+import { CreateTaskModal } from './CreateTaskModal';
 import { runtimeScope } from './runtimeQueries';
 import { TaskResults } from './TaskResults';
 import { AssignmentsBoard } from './AssignmentsBoard';
@@ -104,106 +105,6 @@ function taskStatusLabel(status: unknown) {
 
 function taskPendingRows(tasks: Task[], status?: TaskStatusFilter, type?: string) {
   return tasks.filter(task => (!status || status === 'all' || taskState(task) === status) && (!type || type === 'all' || normalize(task.type) === type));
-}
-
-function CreateTaskModal({ onClose, onCreated }: { onClose: () => void; onCreated: () => Promise<void> }) {
-  const [type, setType] = useState('liminar');
-  const [title, setTitle] = useState('');
-  const [description, setDescription] = useState('');
-  const [priority, setPriority] = useState('medium');
-  const [deadline, setDeadline] = useState('');
-  const [file, setFile] = useState<File | null>(null);
-  const [participants, setParticipants] = useState<string[]>([]);
-  const [availableUsers, setAvailableUsers] = useState<Array<{ id: string; name?: string; email?: string }>>([]);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const baseMode = type === 'base_benner' || type === 'base_cpj';
-
-  useEffect(() => {
-    if (type !== 'acordos') {
-      setParticipants([]);
-      setAvailableUsers([]);
-      return;
-    }
-    let cancelled = false;
-    apiRequest('/api/task-assignees?module=acordos')
-      .then(rows => { if (!cancelled) setAvailableUsers(Array.isArray(rows) ? rows : []); })
-      .catch(cause => { if (!cancelled) setError(cause?.message || 'Não foi possível carregar os participantes.'); });
-    return () => { cancelled = true; };
-  }, [type]);
-
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
-    if (!file) {
-      setError('Selecione a planilha de importação.');
-      return;
-    }
-    if (baseMode && !/\.xlsx$/i.test(file.name)) {
-      setError('A importação da base exige uma planilha XLSX.');
-      return;
-    }
-    if (!baseMode && !/\.(xlsx|csv)$/i.test(file.name)) {
-      setError('Selecione uma planilha XLSX ou CSV.');
-      return;
-    }
-    if (!baseMode && !title.trim()) {
-      setError('Informe o título da tarefa.');
-      return;
-    }
-    if (type === 'acordos' && !participants.length) {
-      setError('Selecione ao menos um participante para Acordos.');
-      return;
-    }
-
-    setBusy(true);
-    setError(null);
-    try {
-      if (baseMode) {
-        const body = new FormData();
-        body.append('file', file);
-        const endpoint = type === 'base_benner' ? '/api/base-processual/benner/importar' : '/api/base-processual/cpj/importar';
-        const result = await apiRequest(endpoint, { method: 'POST', body });
-        const imported = result?.importacao?.valid_rows;
-        window.alert(Number.isFinite(Number(imported)) ? `Base importada: ${imported} linha(s) válida(s).` : 'Base importada com sucesso.');
-      } else {
-        if (!mbaWindow.MBA_TASK_IMPORT) throw new Error('O módulo de importação de tarefas ainda não está disponível.');
-        const result = await mbaWindow.MBA_TASK_IMPORT.createTaskWithImportedProcesses({
-          type,
-          title: title.trim(),
-          description: description.trim() || null,
-          priority,
-          deadline_at: deadline || null,
-          responsible_id: null,
-          participant_user_ids: type === 'acordos' ? participants : [],
-          source: 'manual_upload',
-        }, file);
-        window.alert(`Tarefa criada: ${result.rowsImported || 0} processo(s) importado(s)${result.rowsSkipped ? `; ${result.rowsSkipped} ignorado(s)` : ''}.`);
-        await onCreated();
-      }
-      onClose();
-    } catch (cause: any) {
-      setError(cause?.message || 'Não foi possível concluir a importação.');
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <div className="task-modal-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget && !busy) onClose(); }}>
-      <form className="task-react-modal" role="dialog" aria-modal="true" aria-label="Nova tarefa" onSubmit={submit}>
-        <header><div><h2>{baseMode ? 'Importar base processual' : 'Nova tarefa'}</h2><p>{baseMode ? 'Atualize a base processual a partir da planilha bruta.' : 'Crie o lote e importe os processos.'}</p></div><button type="button" className="task-modal-close" disabled={busy} onClick={onClose}>×</button></header>
-        <label className="task-select-field"><span>Tipo</span><select value={type} disabled={busy} onChange={event => setType(event.target.value)}>
-          <option value="liminar">Liminar</option><option value="defesa">Defesa / Contestação</option><option value="comprovante_pagamento">Comprovante de Pagamento</option><option value="acordos">Acordos</option><option value="encerramento">Encerramento</option><option value="bloqueio">Bloqueio</option><option value="citacao">Citação</option><option value="base_benner">Upload - Base do Benner</option><option value="base_cpj">Upload - Base do CPJ</option>
-        </select></label>
-        {!baseMode ? <><label className="task-text-field"><span>Título</span><input value={title} maxLength={160} disabled={busy} onChange={event => setTitle(event.target.value)} /></label><label className="task-text-field"><span>Descrição</span><textarea value={description} rows={3} disabled={busy} onChange={event => setDescription(event.target.value)} /></label><div className="task-modal-grid"><label className="task-select-field"><span>Prioridade</span><select value={priority} disabled={busy} onChange={event => setPriority(event.target.value)}><option value="low">Baixa</option><option value="medium">Média</option><option value="high">Alta</option></select></label><label className="task-text-field"><span>Prazo</span><input type="datetime-local" value={deadline} disabled={busy} onChange={event => setDeadline(event.target.value)} /></label></div></> : null}
-        {type === 'acordos' ? <fieldset className="task-participants"><legend>Participantes</legend><p>Selecione quem participará da força-tarefa.</p>{availableUsers.length ? availableUsers.map(userOption => <label key={userOption.id}><input type="checkbox" checked={participants.includes(userOption.id)} disabled={busy} onChange={event => setParticipants(current => event.target.checked ? [...current, userOption.id] : current.filter(id => id !== userOption.id))} /><span>{userOption.name || userOption.email || userOption.id}</span></label>) : <small>Nenhum usuário apto disponível.</small>}</fieldset> : null}
-        <label className="task-text-field"><span>Planilha</span><input type="file" accept={baseMode || type === 'acordos' ? '.xlsx' : '.xlsx,.csv'} disabled={busy} onChange={event => setFile(event.target.files?.[0] || null)} /><small>{baseMode ? 'Envie a planilha XLSX bruta da execução mais recente.' : type === 'acordos' ? 'O XLSX deve conter Processo e Provisão.' : type === 'comprovante_pagamento' ? 'O arquivo deve conter Processo, Pasta e Situação.' : 'Importe XLSX ou CSV conforme o padrão da tarefa.'}</small></label>
-        {error ? <p className="task-renderer-error" role="alert">{error}</p> : null}
-        <footer><button className="secondary-button" type="button" disabled={busy} onClick={onClose}>Cancelar</button><button className="primary-button" type="submit" disabled={busy}>{busy ? 'Processando…' : baseMode ? 'Importar base' : 'Criar e importar'}</button></footer>
-      </form>
-    </div>
-  );
 }
 
 function AssignTaskModal({ task, onClose, onAssigned }: { task: Task; onClose: () => void; onAssigned: () => Promise<void> }) {
@@ -850,7 +751,7 @@ export function TasksApp() {
           </div>
           {assigneeError ? <small className="tasks-queue-load-error" role="alert">{assigneeError}</small> : null}
         </div>
-        <main className="tasks-execution-panel">{!filteredItems.length ? <div className="tasks-react-state"><strong>{loading ? 'Carregando tarefas' : 'Nenhum processo selecionado'}</strong><span>{loadError || (relevantTasks.length ? 'Selecione um filtro com processos pendentes.' : 'Não há tarefas atribuídas a este usuário.')}</span>{loadError ? <button className="secondary-button" type="button" onClick={() => void loadTaskList(true)}>Tentar novamente</button> : null}</div> : null}<TaskCalendar actions={<div className="task-agenda-actions">
+        <main className="tasks-execution-panel">{!filteredItems.length ? <div className="tasks-react-state"><strong>{loading ? 'Carregando tarefas' : 'Nenhum processo selecionado'}</strong><span>{loadError || (relevantTasks.length ? 'Selecione um filtro com processos pendentes.' : 'Não há tarefas atribuídas a este usuário.')}</span>{loadError ? <button className="secondary-button" type="button" onClick={() => void loadTaskList(true)}>Tentar novamente</button> : null}</div> : null}<TaskCalendar searching={Boolean(search.trim())} actions={<div className="task-agenda-actions">
             {(manager || canViewOtherTasks) ? <button type="button" className="secondary-button" onClick={() => navigateTaskTab('tarefas/atribuicoes')}><UserPlus size={14}/> Atribuições</button> : null}
             {canCreate ? <button type="button" className="secondary-button" onClick={() => setCreateOpen(true)}><Plus size={14}/> Nova tarefa</button> : null}
           </div>} items={filteredItems} mode={calendarMode} anchor={calendarAnchor} activeKey={activeKey} onModeChange={changeCalendarMode} onAnchorChange={setCalendarAnchor} onOpen={openItem} />{cardVisible ? <div className="task-card-layer" onMouseDown={event => { if (event.target === event.currentTarget) closeCard(); }}><div className="task-card-shell" ref={cardRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={activeItem ? `Execução de ${activeItem.process.case_number || 'processo'}` : 'Detalhe da tarefa'}>{linkedError || (!linkedPreview && !activeItem) ? <div className="task-card-bar"><button type="button" onClick={closeCard} aria-label="Fechar e voltar à visualização"><X size={14}/> Fechar</button></div> : null}{linkedError ? <div className="tasks-react-state" role="alert">{linkedError}</div> : linkedPreview ? <article className="tasks-renderer-card execution-card"><ProcessHeading task={linkedPreview.task} process={linkedPreview.process} onClose={closeCard}/><div className="task-form-content"><h3>{linkedPreview.task.title}</h3><p>Status: {taskStatusLabel(linkedPreview.process.status)} · Prioridade: {linkedPreview.task.priority}</p><p>Responsável: {linkedPreview.task.responsible_name || linkedPreview.process.assignee_id || 'Não informado'}</p><p>Prazo: {formatDate(linkedPreview.task.deadline_at)}</p><p role="status">Consulta da tarefa. A execução exige atribuição e tarefa pendente.</p></div></article> : activeItem && !canExecuteTeam && !processAssignedToUser(activeItem.task, activeItem.process, user, manager) ? <article className="tasks-renderer-card execution-card"><ProcessHeading task={activeItem.task} process={activeItem.process} onClose={closeCard}/><TaskBrief task={activeItem.task} process={activeItem.process}/><div className="task-form-content"><p><strong>Visualização da equipe</strong></p><p>Responsável selecionado: {assigneeTotals.find(person => person.id === activeItem.process.assignee_id)?.name || 'Não informado'}</p><p>Prazo: {formatDate(activeItem.task.deadline_at)}</p><p>Você pode consultar este prazo. A execução exige permissão específica para tarefas de outros responsáveis.</p></div></article> : activeItem ? <><article className="tasks-renderer-card execution-card"><ProcessHeading task={activeItem.task} process={activeItem.process} onClose={closeCard}/><TaskBrief task={activeItem.task} process={activeItem.process}/><div className="tasks-renderer-body" key={normalize(activeItem.task.type) === 'acordos' ? `agreement:${activeItem.task.id}` : workItemKey(activeItem)}>{normalize(activeItem.process.status) === 'completed' ? <div className="tasks-renderer-state"><strong>Processo concluído</strong></div> : normalize(activeItem.task.type) === 'liminar' ? <LiminarRenderer api={apiRequest} task={activeItem.task} process={activeItem.process} draftKey={qaDraftKey} onCompleted={process => markCompleted(activeItem.task, process)} onSkipped={process => markSkipped(activeItem.task, process)} /> : normalize(activeItem.task.type) === 'defesa' ? <DefenseRenderer api={apiRequest} task={activeItem.task} process={activeItem.process} draftKey={qaDraftKey} onCompleted={process => markCompleted(activeItem.task, process)} onSkipped={process => markSkipped(activeItem.task, process)} /> : normalize(activeItem.task.type) === 'encerramento' ? <ClosingRenderer api={apiRequest} task={activeItem.task} process={activeItem.process} draftKey={qaDraftKey} onCompleted={process => markCompleted(activeItem.task, process)} onDeferred={(process, reopenAt) => markClosingDeferred(activeItem.task, process, reopenAt)} onSkipped={process => markSkipped(activeItem.task, process)} /> : normalize(activeItem.task.type) === 'motivo_derrota' ? (
@@ -866,7 +767,7 @@ export function TasksApp() {
             onSkipped={process => markSkipped(activeItem.task, process)} />
     ) : normalize(activeItem.task.type) === 'comprovante_pagamento' ? <PaymentRenderer api={apiRequest} task={activeItem.task} process={activeItem.process} draftKey={qaDraftKey} onCompleted={process => markCompleted(activeItem.task, process)} onSkipped={process => markSkipped(activeItem.task, process)} /> : normalize(activeItem.task.type) === 'acordos' ? <AgreementRenderer api={apiRequest} task={activeItem.task} onServerProcess={agreement => alignAgreement(activeItem.task, agreement)} onAgreementCompleted={(previous, next) => completeAgreement(activeItem.task, previous, next)} onAgreementSkipped={(previous, next) => skipAgreement(activeItem.task, previous, next)} /> : normalize(activeItem.task.type) === 'protocolo' ? <ProtocolCollectionRenderer api={apiRequest} task={activeItem.task} process={activeItem.process} onCompleted={process => markCompleted(activeItem.task, process)} onSkipped={process => markSkipped(activeItem.task, process)} /> : <UnsupportedRenderer task={activeItem.task} />}</div></article></> : null}</div></div> : null}</main></section></div> : null}
 
-    {createOpen && canCreate ? <CreateTaskModal onClose={() => setCreateOpen(false)} onCreated={() => loadTaskList(true)} /> : null}
+    {createOpen && canCreate ? <CreateTaskModal api={apiRequest} onClose={() => setCreateOpen(false)} onCreated={() => loadTaskList(true)} /> : null}
     {assignTask && canManage ? <AssignTaskModal task={assignTask} onClose={() => setAssignTask(null)} onAssigned={() => loadTaskList(true)} /> : null}
   </div>;
 }

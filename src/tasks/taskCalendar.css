@@ -123,3 +123,21 @@
 .task-final-submit{margin-left:auto}
 #tarefas[data-react-tasks='true'] .task-station .task-card-shell .task-next-button{font-weight:600;color:var(--mba-accent,var(--mba-blue));background:var(--mba-accent-soft,var(--mba-blue-soft))}
 @media(max-width:600px){.execution-heading-actions{gap:4px}.execution-heading-context{font-size:10px}.task-action-left{gap:5px}}
+
+/* Search results are independent of the selected calendar period. */
+.tcal-search-results{display:flex;flex-direction:column;gap:8px;min-height:0}
+.tcal-search-results>header{display:flex;align-items:center;justify-content:space-between;gap:12px;color:var(--mba-text-2);font-size:11px}
+.tcal-search-results>header strong{color:var(--mba-text);font-size:12px}
+.tcal-search-results>p{color:var(--mba-text-2);font-size:11px}
+.tcal-search-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(235px,1fr));gap:8px}
+.tcal-search-list>.tcal-item{border:1px solid var(--mba-border);border-radius:10px;background:var(--mba-surface);padding:10px}
+.tcal-search-list .tcal-item-main{flex-direction:column;align-items:flex-start;gap:3px}
+.task-create-v4{gap:13px}
+.task-create-v4 .task-create-processes{min-height:76px;resize:vertical}
+.task-create-v4 .task-create-file{display:flex;flex-direction:column;gap:7px;padding:10px;border:1px solid var(--mba-border);border-radius:8px}
+.task-create-v4 .task-create-file-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.task-create-v4 .task-create-file-actions button{display:inline-flex;align-items:center;gap:6px;font-size:11px}
+.task-create-v4 .task-create-file-actions small{color:var(--mba-text-2);overflow-wrap:anywhere}
+.task-create-v4 .task-create-help{color:var(--mba-text-2);font-size:11px}
+.task-create-v4 .task-import-preview{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:11px;color:var(--mba-text-2)}
+.task-create-v4 .task-import-preview strong{color:var(--mba-text);font-weight:600}

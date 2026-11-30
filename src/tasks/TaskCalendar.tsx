@@ -96,8 +96,8 @@ function DayItems({ id, items, limit, activeKey, compact, expanded, onToggle, on
   </>;
 }
 
-export function TaskCalendar({ items, mode, anchor, activeKey, onModeChange, onAnchorChange, onOpen, actions }: {
-  actions?: ReactNode; items: WorkItem[]; mode: CalendarMode; anchor: Date; activeKey: string | null;
+export function TaskCalendar({ items, mode, anchor, activeKey, onModeChange, onAnchorChange, onOpen, actions, searching = false }: {
+  searching?: boolean; actions?: ReactNode; items: WorkItem[]; mode: CalendarMode; anchor: Date; activeKey: string | null;
   onModeChange: (mode: CalendarMode) => void; onAnchorChange: (anchor: Date) => void; onOpen: (item: WorkItem) => void;
 }) {
   const [deadlineScope, setDeadlineScope] = useState<'dated' | 'weekend'>('dated');
@@ -152,7 +152,10 @@ export function TaskCalendar({ items, mode, anchor, activeKey, onModeChange, onA
     </header>
 
     <div className="tcal-scroll">
-      {deadlineScope === 'weekend' ? <section className="tcal-undated-view" aria-label="Tarefas de sábado e domingo">
+      {searching ? <section className="tcal-search-results" aria-label="Resultados da busca">
+        <header><strong>Resultados da busca</strong><span>{items.length} {items.length === 1 ? 'prazo' : 'prazos'} · todos os períodos</span></header>
+        {items.length ? <div className="tcal-search-list"><DayItems id="search" items={items} limit={LANE_LIMIT} activeKey={activeKey} expanded={expanded.has('search')} onToggle={toggle} onOpen={onOpen}/></div> : <p>Nenhum prazo encontrado nos filtros atuais.</p>}
+      </section> : deadlineScope === 'weekend' ? <section className="tcal-undated-view" aria-label="Tarefas de sábado e domingo">
         {buckets.weekend.length ? <div className="tcal-undated-items tcal-weekend-items"><DayItems id="weekend" items={buckets.weekend} limit={LANE_LIMIT} activeKey={activeKey} expanded={expanded.has('weekend')} onToggle={toggle} onOpen={onOpen} /></div> : <span className="tcal-undated-empty">Nenhuma tarefa no fim de semana.</span>}
       </section> : <>{mode === 'weekly' ? <div className="tcal-kanban-scroll">
         <div className="tcal-kanban" aria-label={range.label}>
