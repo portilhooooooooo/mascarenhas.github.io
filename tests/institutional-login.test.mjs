@@ -5,6 +5,13 @@ import vm from 'node:vm';
 const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
 const storyboard = read('src/login/institutional-loading.tsx');
 const styles = read('src/login/institutional-loading.css');
+
+// The transition must own its viewport and visibility independently of landing CSS.
+assert.match(styles, /#login-transition-root\s*\{[^}]*position:fixed;inset:0;z-index:25000;pointer-events:none/);
+assert.match(styles, /#login-transition-root \.mba-auth-transition\s*\{[^}]*position:fixed;inset:0;[^}]*opacity:0;visibility:hidden;pointer-events:none/);
+assert.match(styles, /#login-transition-root \.mba-auth-transition\.is-visible\s*\{[^}]*opacity:1;visibility:visible;pointer-events:auto/);
+assert.match(styles, /body\.mba-auth-transition-hold \.app-shell\s*\{[^}]*visibility:hidden!important;pointer-events:none!important/);
+
 const geography = read('src/login/brazil-geography.ts');
 const login = read('src/login/main.tsx');
 const auth = read('auth.js');
