@@ -15,15 +15,32 @@ export const dayKey = (date: Date) => [
   date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0'),
 ].join('-');
 
-// Prazo do processo; na falta dele, o da tarefa (mesmo contrato do quadro de Atribuições).
-export function itemDeadline(item: WorkItem): string | null {
-  const raw = item.process.deadline_at || item.task.deadline_at;
-  if (!raw) return null;
-  const text = String(raw);
-  const dateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
-  if (dateOnly) return text;
+// Calendar dates are operational scheduling, not changes to legal deadlines.
+function validDay(value: unknown): string | null {
+  if (!value) return null;
+  const text = String(value);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(text)) {
+    const [y,m,d] = text.split('-').map(Number);
+    const date = new Date(y,m-1,d);
+    return dayKey(date) === text ? text : null;
+  }
   const date = new Date(text);
   return Number.isNaN(date.getTime()) ? null : dayKey(date);
+}
+
+export function itemSchedule(item: WorkItem, today = dayKey(new Date())) {
+  const metadata = item.process.source_metadata || {};
+  const defense = ['defesa', 'contestacao'].includes(String(item.task.type).toLowerCase());
+  const candidates = defense
+    ? [item.process.received_at, metadata.received_at, item.process.created_at, item.task.created_at]
+    : [item.process.deadline_at, metadata.operational_deadline, metadata.fatal_deadline, item.task.deadline_at];
+  const original = candidates.map(validDay).find((value): value is string => value !== null) || null;
+  const overdue = original !== null && original < today;
+  return { date: defense && overdue ? today : original || today, original, overdue };
+}
+
+export function itemDeadline(item: WorkItem): string {
+  return itemSchedule(item).date;
 }
 
 const parseKey = (key: string) => {
@@ -54,12 +71,14 @@ function ItemButton({ item, selected, compact, onOpen }: { item: WorkItem; selec
   const priority = priorityLevel(item);
   const number = item.process.case_number || 'Processo sem número';
   const type = taskTypeLabel(item.task.type);
+  const schedule = itemSchedule(item);
   return <button type="button" data-item-key={workItemKey(item)}
-    className={`tcal-item ${priority} ${selected ? 'selected' : ''} ${compact ? 'compact' : ''}`}
-    aria-label={`Abrir ${number}, ${type}, prioridade ${PRIORITY_LABEL[priority]}`}
-    title={`${number} · ${type} · ${PRIORITY_LABEL[priority]}`}
+    className={`tcal-item ${priority} ${selected ? 'selected' : ''} ${compact ? 'compact' : ''} ${schedule.overdue ? 'tcal-overdue' : ''}`}
+    aria-label={`Abrir ${number}, ${type}, prioridade ${PRIORITY_LABEL[priority]}${schedule.overdue ? ', em atraso' : ''}`}
+    title={`${number} · ${type} · ${PRIORITY_LABEL[priority]}${schedule.overdue ? ' · Em atraso desde ' + schedule.original : ''}`}
     onClick={() => onOpen(item)}>
     <span className="tcal-item-main"><strong>{number}</strong>{compact ? null : <small>{type}</small>}</span>
+    {schedule.overdue ? <span className="tcal-overdue-flag">Em atraso</span> : null}
     {compact ? null : <><span className="tcal-priority">{PRIORITY_LABEL[priority]}</span><ChevronRight className="tcal-item-arrow" size={14}/></>}
   </button>;
 }
@@ -81,7 +100,7 @@ export function TaskCalendar({ items, mode, anchor, activeKey, onModeChange, onA
   actions?: ReactNode; items: WorkItem[]; mode: CalendarMode; anchor: Date; activeKey: string | null;
   onModeChange: (mode: CalendarMode) => void; onAnchorChange: (anchor: Date) => void; onOpen: (item: WorkItem) => void;
 }) {
-  const [deadlineScope, setDeadlineScope] = useState<'dated' | 'undated' | 'weekend'>('dated');
+  const [deadlineScope, setDeadlineScope] = useState<'dated' | 'weekend'>('dated');
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
   const toggle = (id: string) => setExpanded(current => { const next = new Set(current); if (next.has(id)) next.delete(id); else next.add(id); return next; });
   const range = useMemo(() => calendarRange(mode, anchor), [mode, anchor]);
@@ -92,19 +111,17 @@ export function TaskCalendar({ items, mode, anchor, activeKey, onModeChange, onA
   const buckets = useMemo(() => {
     const byDay = new Map<string, WorkItem[]>();
     const before: WorkItem[] = [];
-    const undated: WorkItem[] = [];
     const weekend: WorkItem[] = [];
     let after = 0;
     for (const item of items) {
-      const key = itemDeadline(item);
-      if (!key) undated.push(item);
-      else if (key < startKey) before.push(item);
+      const key = itemSchedule(item, todayKey).date;
+      if (key < startKey) before.push(item);
       else if (key > endKey) after += 1;
       else if (mode === 'weekly' && [0, 6].includes(parseKey(key).getDay())) weekend.push(item);
       else { const list = byDay.get(key); if (list) list.push(item); else byDay.set(key, [item]); }
     }
-    return { byDay, before, undated, weekend, after };
-  }, [items, startKey, endKey, mode]);
+    return { byDay, before, weekend, after };
+  }, [items, startKey, endKey, mode, todayKey]);
 
   const days = useMemo(() => {
     if (mode === 'weekly') return Array.from({ length: 5 }, (_, index) => addDays(range.start, index));
@@ -121,25 +138,22 @@ export function TaskCalendar({ items, mode, anchor, activeKey, onModeChange, onA
         <button type="button" aria-pressed={mode === 'weekly'} className={mode === 'weekly' ? 'active' : ''} onClick={() => { setDeadlineScope('dated'); onModeChange('weekly'); }}>Weekly</button>
         <button type="button" aria-pressed={mode === 'monthly'} className={mode === 'monthly' ? 'active' : ''} onClick={() => { setDeadlineScope('dated'); onModeChange('monthly'); }}>Monthly</button>
       </div>
-      <select className="tcal-deadline-filter" aria-label="Prazo" value={deadlineScope} onChange={event => setDeadlineScope(event.target.value === 'undated' ? 'undated' : event.target.value === 'weekend' ? 'weekend' : 'dated')}>
-        <option value="dated">Com prazo</option>
-        <option value="undated">Sem prazo ({buckets.undated.length})</option>
+      <select className="tcal-deadline-filter" aria-label="Prazo" value={deadlineScope} onChange={event => setDeadlineScope(event.target.value === 'weekend' ? 'weekend' : 'dated')}>
+        <option value="dated">Dias úteis</option>
         {mode === 'weekly' ? <option value="weekend">Fim de semana ({buckets.weekend.length})</option> : null}
       </select>
-      {deadlineScope !== 'undated' ? <div className="tcal-nav">
+      <div className="tcal-nav">
         <button type="button" aria-label={mode === 'weekly' ? 'Semana anterior' : 'Mês anterior'} onClick={() => onAnchorChange(shiftAnchor(mode, anchor, -1))}><ChevronLeft size={15} /></button>
         <strong aria-live="polite">{range.label}</strong>
         <button type="button" aria-label={mode === 'weekly' ? 'Próxima semana' : 'Próximo mês'} onClick={() => onAnchorChange(shiftAnchor(mode, anchor, 1))}><ChevronRight size={15} /></button>
         <button type="button" className="tcal-today" onClick={() => onAnchorChange(new Date())}>Hoje</button>
-      </div> : <div className="tcal-nav-spacer" />}
+      </div>
       {actions}
     </header>
 
     <div className="tcal-scroll">
       {deadlineScope === 'weekend' ? <section className="tcal-undated-view" aria-label="Tarefas de sábado e domingo">
         {buckets.weekend.length ? <div className="tcal-undated-items tcal-weekend-items"><DayItems id="weekend" items={buckets.weekend} limit={LANE_LIMIT} activeKey={activeKey} expanded={expanded.has('weekend')} onToggle={toggle} onOpen={onOpen} /></div> : <span className="tcal-undated-empty">Nenhuma tarefa no fim de semana.</span>}
-      </section> : deadlineScope === 'undated' ? <section className="tcal-undated-view" aria-label="Tarefas sem prazo">
-        {buckets.undated.length ? <div className="tcal-undated-items"><DayItems id="undated" items={buckets.undated} limit={LANE_LIMIT} activeKey={activeKey} expanded={expanded.has('undated')} onToggle={toggle} onOpen={onOpen} /></div> : <span className="tcal-undated-empty">Nenhuma tarefa sem prazo.</span>}
       </section> : <>{mode === 'weekly' ? <div className="tcal-kanban-scroll">
         <div className="tcal-kanban" aria-label={range.label}>
           {days.map((date, index) => {
