@@ -1,7 +1,5 @@
 name: Runtime V2 browser fixtures
 on:
-  push:
-    branches: [dev/tasks-workspace]
   workflow_dispatch:
 permissions:
   contents: read
