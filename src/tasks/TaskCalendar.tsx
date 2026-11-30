@@ -139,7 +139,7 @@ export function TaskCalendar({ items, mode, anchor, activeKey, onModeChange, onA
         <button type="button" aria-pressed={mode === 'monthly'} className={mode === 'monthly' ? 'active' : ''} onClick={() => { setDeadlineScope('dated'); onModeChange('monthly'); }}>Monthly</button>
       </div>
       <select className="tcal-deadline-filter" aria-label="Prazo" value={deadlineScope} onChange={event => setDeadlineScope(event.target.value === 'weekend' ? 'weekend' : 'dated')}>
-        <option value="dated">Dias úteis</option>
+        <option value="dated">{mode === 'weekly' ? 'Dias úteis' : 'Todos os dias'}</option>
         {mode === 'weekly' ? <option value="weekend">Fim de semana ({buckets.weekend.length})</option> : null}
       </select>
       <div className="tcal-nav">
