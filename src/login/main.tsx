@@ -111,13 +111,16 @@ function LoginPage() {
     <div className="react-login-view bo-login-page">
       <header className="bo-login-masthead">
         <div className="bo-login-frame"><div className="bo-login-brand">
-          <img src="/favicon-copper.svg" alt=""/><span className="bo-login-brand-name">Mascarenhas Barbosa</span>
+          <img src="/favicon-copper.svg" alt=""/>
+          <span className="bo-login-brand-rule" aria-hidden="true"/>
+          <span className="bo-login-brand-name"><strong>Mascarenhas Barbosa</strong><small>Central de Produtos</small></span>
         </div></div>
       </header>
       <main className="bo-login-main">
         <div className="bo-login-frame bo-login-composition">
           <section className="bo-login-access" aria-labelledby="access-title">
-            <h1 id="access-title">Backoffice</h1>
+            <p className="bo-login-eyebrow">Acesso institucional</p>
+            <h1 id="access-title">Backoffice<span aria-hidden="true">.</span></h1>
             <p className="bo-login-description">Acesse sua conta institucional.</p>
             <button className="bo-login-microsoft react-login-corporate" type="button"
               onClick={() => void startMicrosoftLogin()} disabled={preparing} aria-busy={authState.busy}>
