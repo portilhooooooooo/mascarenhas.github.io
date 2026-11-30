@@ -53,19 +53,12 @@ try {
   assert.equal(await page.locator('.tasks-workspace-sidebar').count(), 0);
   log('Weekly abre com 5 colunas Kanban e', await page.locator('.tcal-item').count(), 'itens visíveis');
 
-  // Sem prazo fica acessível pelo filtro, sem seção paralela por padrão.
+  // Toda tarefa tem uma data operacional; não há filtro de tarefas sem prazo.
+  assert.equal(await page.locator('option[value="undated"]').count(), 0);
   assert.equal(await page.locator('.tcal-undated-view').count(), 0);
   assert.equal(await page.locator('.tcal-count').count(), 0);
   assert.equal(await page.locator('.tcal-kanban-empty').count(), 0);
-  await page.getByLabel('Prazo', {exact:true}).selectOption('undated');
-  assert.equal(await page.locator('.tcal-undated-items .tcal-item').count(), 2);
-  await page.locator('.tcal-undated-items .tcal-item').first().click();
-  await page.locator('.task-card-shell[role="dialog"]').waitFor();
-  await page.keyboard.press('Escape');
-  await page.locator('.task-card-shell[role="dialog"]').waitFor({state:'detached'});
-  assert.equal(await page.getByLabel('Prazo', {exact:true}).inputValue(), 'undated');
-  await page.getByLabel('Prazo', {exact:true}).selectOption('dated');
-  log('Sem prazo: filtro e execução acessíveis sem poluir o calendário');
+  log('Sem faixa ou filtro de tarefas sem data');
   // Os prazos de sábado e domingo não desaparecem: ficam no filtro e no mês.
   const weekendCount = Number((await page.locator('option[value="weekend"]').innerText()).match(/\((\d+)\)/)[1]);
   await page.getByLabel('Prazo', {exact:true}).selectOption('weekend');
