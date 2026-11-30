@@ -65,16 +65,20 @@ assert.match(login, /MBA_AUTH\?\.startMicrosoftLogin/, 'React login must call th
 assert.match(login, /MBA_AUTH\?\.getLoginState\?\.\(\)/, 'React login must hydrate from the headless auth state');
 assert.match(login, /mba:auth-state/, 'React login must subscribe to auth state changes');
 assert.match(login, /useLayoutEffect/, 'React login must claim the surface before paint');
-assert.match(login, /Entrar com Microsoft/, 'direct corporate sign-in remains available');
+assert.match(login, /id="login-display-email"/, 'corporate login must preserve the decorative e-mail field');
+assert.match(login, /onSubmit=\{submitEmail\}[\s\S]*?>Continuar<\/button>/, 'corporate login must preserve the Continuar action using Microsoft SSO');
+assert.match(login, /Continuar com a Microsoft/, 'login must preserve the Microsoft sign-in option');
 assert.doesNotMatch(login, /Entrar com Google|Continuar via Google/, 'no Google sign-in is allowed');
-assert.match(login, /favicon-copper\.svg/, 'use original copper institutional symbol');
+assert.match(login, /favicon-white\.svg\?v=20261013-original-mark/, 'login must use the original Mascarenhas symbol in white');
 assert.doesNotMatch(login, /id="microsoft-login"/, 'React buttons must not expose a legacy DOM control point');
 assert.doesNotMatch(login, /\.click\(\)/, 'React login must not delegate to a detached legacy button');
-assert.match(loginCss, /--copper:#b97a58/, 'institutional copper accent');
-assert.match(loginCss, /\.bo-login-masthead/, 'institutional masthead');
-assert.match(loginCss, /\.bo-login-composition/, 'responsive workspace composition');
-assert.match(loginCss, /\.bo-login-microsoft/, 'Microsoft action styling');
-assert.match(loginCss, /\.login-brand[\s\S]*display:none!important/, 'legacy login chrome suppressed');
+
+assert.match(loginCss, /--login-accent:#bb7d5b/, 'login must retain the Mascarenhas copper accent');
+assert.match(loginCss, /\.react-login-header/, 'login must include the shared top-brand header language');
+assert.match(loginCss, /\.react-login-main/, 'login must use the centered corporate workspace layout');
+assert.match(loginCss, /\.react-login-primary/, 'login must style the primary access action');
+assert.match(loginCss, /\.react-login-corporate/, 'login must style the Microsoft corporate action');
+assert.match(loginCss, /\.login-brand[\s\S]*display:none!important/, 'legacy login chrome must remain visually suppressed');
 
 assert.match(api, /sessionInvalidCodes = new Set\(\['AUTH_REQUIRED', 'SESSION_INVALID'\]\)/, 'logout must require an explicit session-invalid code');
 assert.match(api, /inFlightGets\.has\(requestKey\)/, 'duplicate GETs must share one request');

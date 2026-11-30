@@ -1,11 +1,12 @@
-/* Institutional Backoffice — full viewport composition, original MBA identity. */
+/*
+ * Login editorial: referências Claude (estrutura e tipografia) + marca Mascarenhas.
+ * Nenhuma navegação de produção é alterada; a mídia à direita é opcional.
+ */
 #login-view .react-login-view,
 #login-view .react-login-view *,
 #login-view .react-login-view *::before,
 #login-view .react-login-view *::after { box-sizing:border-box; }
-body[data-react-login="true"] .login-screen {
-  min-height:100dvh;display:block;padding:0;background:#f6f5ef;
-}
+body[data-react-login="true"] .login-screen { min-height:100dvh;display:block;padding:0;background:#161617; }
 body[data-react-login="true"] .login-panel,
 body[data-react-login="true"] .login-box,
 body[data-react-login="true"] #login-view {
@@ -15,70 +16,358 @@ body[data-react-login="true"] #login-view {
 body[data-react-login="true"] .login-brand,
 body[data-react-login="true"] .login-divider,
 body[data-react-login="true"] .login-security,
-body[data-react-login="true"] #login-error {display:none!important}
-#login-view .bo-login-page {
-  color-scheme:light;--paper:#f6f5ef;--ink:#171b1d;--muted:#5f5e5a;
-  --copper:#b97a58;--action:#9f5b3c;--line:#cac6be;--gutter:clamp(24px,4.75vw,76px);
-  background:var(--paper);color:var(--ink);font-family:Inter,ui-sans-serif,system-ui,sans-serif;
-  -webkit-font-smoothing:antialiased;min-height:100vh;min-height:100svh;
-  display:flex;flex-direction:column;
+body[data-react-login="true"] #login-error { display:none!important; }
+
+#login-view .react-login-view {
+  --login-accent:#bb7d5b;
+  --login-accent-hover:#c78f6f;
+  --login-accent-soft:rgba(190,128,95,.15);
+  min-height:100dvh;
+  display:grid;
+  grid-template-rows:88px minmax(0,1fr);
+  background:#161617;
+  color:#f6f0ec;
+  font-family:Inter,ui-sans-serif,system-ui,sans-serif;
 }
-#login-view .bo-login-frame {width:100%;max-width:1600px;margin-inline:auto;padding-inline:var(--gutter)}
-#login-view .bo-login-masthead {flex:none}
-#login-view .bo-login-masthead .bo-login-frame {min-height:116px;display:flex;align-items:center;padding-block:24px}
-#login-view .bo-login-brand {display:inline-flex;align-items:center;gap:18px;min-width:0}
-#login-view .bo-login-brand img {display:block;width:88px;height:54px;object-fit:contain;flex:none}
-#login-view .bo-login-brand-rule {width:1px;height:57px;background:var(--line);flex:none}
-#login-view .bo-login-brand-name {display:flex;flex-direction:column;gap:7px}
-#login-view .bo-login-brand-name strong {font-size:25px;font-weight:700;line-height:1.1;letter-spacing:-.055em;color:var(--ink)}
-#login-view .bo-login-brand-name small {font-size:10.5px;font-weight:600;letter-spacing:.24em;text-transform:uppercase;color:var(--action)}
-#login-view .bo-login-main {flex:1;display:grid;align-items:center;min-height:0;padding-block:32px 64px}
-#login-view .bo-login-composition {display:grid;grid-template-columns:minmax(0,605fr) minmax(0,768fr);gap:clamp(32px,4.7vw,75px);align-items:center}
-#login-view .bo-login-access {min-width:0;width:100%;max-width:590px}
-#login-view .bo-login-eyebrow {display:flex;align-items:center;gap:15px;margin:0 0 25px;font-size:12px;font-weight:700;line-height:1.4;letter-spacing:.2em;text-transform:uppercase;color:var(--muted)}
-#login-view .bo-login-eyebrow::after {content:"";width:30px;height:2px;background:var(--copper)}
-#login-view .bo-login-access h1 {margin:0 0 22px;font-size:clamp(48px,5.3vw,80px);line-height:1.05;letter-spacing:-.065em;font-weight:700;color:var(--ink);overflow-wrap:break-word}
-#login-view .bo-login-access h1 span {color:var(--copper)}
-#login-view .bo-login-description {margin:0 0 36px;font-size:clamp(17px,1.3vw,21px);line-height:1.6;letter-spacing:-.025em;color:var(--muted)}
-#login-view .bo-login-microsoft {width:max-content;max-width:100%;display:inline-flex;align-items:center;justify-content:center;gap:12px;min-height:52px;padding:14px 27px;border:1px solid var(--action);border-radius:9px;background:var(--action);color:#fff;font:600 15px/1.35 Inter,ui-sans-serif,system-ui,sans-serif;cursor:pointer;transition:background .15s,border-color .15s}
-#login-view .bo-login-microsoft:hover:not(:disabled) {background:#85472d;border-color:#85472d}
-#login-view .bo-login-microsoft:disabled {cursor:wait;opacity:.65}
-#login-view .bo-login-microsoft svg {width:20px;height:20px;flex:none}
-#login-view .bo-login-page button:focus-visible {outline:2px solid var(--action);outline-offset:4px}
-#login-view .bo-login-film {position:relative;margin:0;min-width:0;width:100%;aspect-ratio:768 / 478;background:#343735;overflow:hidden;border-radius:19px;box-shadow:0 12px 33px rgba(27,28,26,.06)}
-#login-view .bo-login-film video {position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:cover;object-position:center}
-#login-view .bo-login-playback {position:absolute;bottom:14px;right:14px;background:#fff;color:#202120;border:1px solid #d9d9d7;border-radius:6px;padding:8px 10px;font:500 12px Inter,Arial,sans-serif;cursor:pointer;opacity:0}
-#login-view .bo-login-film:hover .bo-login-playback,#login-view .bo-login-playback:focus-visible {opacity:1}
-#login-view .bo-login-status {color:#9b3028;font-size:13px;line-height:1.5;margin:16px 0 0;overflow-wrap:anywhere}
-@media(max-width:1100px) {
-  #login-view .bo-login-masthead .bo-login-frame {min-height:96px}
-  #login-view .bo-login-brand img {width:72px;height:45px}
-  #login-view .bo-login-brand-rule {height:45px}
-  #login-view .bo-login-brand-name strong {font-size:21px}
-  #login-view .bo-login-composition {gap:36px}
+#login-view .react-login-header {
+  height:88px;
+  display:flex;align-items:center;
+  padding:0 clamp(26px,5vw,82px);
+  background:#161617;
 }
-@media(max-width:900px) {
-  #login-view .bo-login-page {--gutter:24px}
-  #login-view .bo-login-frame {max-width:640px}
-  #login-view .bo-login-masthead .bo-login-frame {min-height:90px;padding-block:20px}
-  #login-view .bo-login-brand {gap:12px}
-  #login-view .bo-login-brand img {width:58px;height:38px}
-  #login-view .bo-login-brand-rule {height:39px}
-  #login-view .bo-login-brand-name strong {font-size:20px}
-  #login-view .bo-login-brand-name small {font-size:9px;letter-spacing:.19em}
-  #login-view .bo-login-main {flex:none;padding-block:42px 40px}
-  #login-view .bo-login-composition {grid-template-columns:1fr;gap:36px}
-  #login-view .bo-login-access {max-width:none}
-  #login-view .bo-login-eyebrow {margin-bottom:18px;font-size:10px}
-  #login-view .bo-login-access h1 {font-size:clamp(44px,8vw,62px);margin-bottom:14px}
-  #login-view .bo-login-description {margin-bottom:24px;font-size:16px}
-  #login-view .bo-login-film {border-radius:13px}
+#login-view .react-login-brand { display:flex;align-items:center;gap:12px;color:#fbf7f4; }
+#login-view .react-login-brand img {
+  height:40px;width:56px;object-fit:contain;
 }
-@media(max-width:400px) {#login-view .bo-login-brand-name strong {font-size:18px}#login-view .bo-login-brand {gap:10px}#login-view .bo-login-microsoft {width:100%}}
-@media(hover:none) {#login-view .bo-login-playback {opacity:1}}
+#login-view .react-login-brand>span {
+  font:400 20px/1.13 Georgia,"Times New Roman",serif;
+  letter-spacing:-.028em;
+}
+#login-view .react-login-brand small {
+  display:block;margin-top:5px;font:600 9px/1 Inter,system-ui,sans-serif;
+  letter-spacing:.25em;color:#c88d6d;
+}
+#login-view .react-login-main {
+  width:100%;max-width:1680px;margin:0 auto;
+  min-height:0;display:grid;
+  grid-template-columns:minmax(360px,.96fr) minmax(400px,1.12fr);
+  column-gap:clamp(24px,5vw,96px);
+  padding:0 clamp(26px,5vw,82px) clamp(26px,4vh,58px);
+  align-items:stretch;
+}
+#login-view .react-login-access {
+  width:min(520px,100%);align-self:center;justify-self:center;
+  padding:24px 0 48px;
+}
+#login-view .react-login-access h1 {
+  margin:0 0 13px;
+  font:400 clamp(37px,3.35vw,61px)/1.08 Georgia,"Times New Roman",serif;
+  letter-spacing:-.043em;color:#f8f3ef;
+  text-wrap:balance;
+  text-align:left;
+}
+#login-view .react-login-subtitle {
+  margin:0 0 clamp(23px,3.4vh,40px);
+  max-width:465px;color:#aaa39f;font-size:14px;line-height:1.65;text-align:left;
+}
+#login-view .react-login-form {
+  display:grid;gap:10px;max-width:465px;
+  padding:24px 25px 25px;
+  border:1px solid #373436;border-radius:22px;background:#171719;
+}
+#login-view .react-login-corporate,#login-view .react-login-primary {
+  position:relative;width:100%;height:44px;
+  display:flex;align-items:center;justify-content:center;gap:10px;
+  border:1px solid #3a3839;border-radius:10px;
+  font:500 13px/1 Inter,system-ui,sans-serif;
+  cursor:pointer;transition:background .15s,border-color .15s;
+}
+#login-view .react-login-corporate {
+  background:#292829;color:#faf7f3;
+}
+#login-view .react-login-corporate:hover:not(:disabled) {
+  background:#353234;border-color:#57504c;
+}
+#login-view .react-login-corporate svg { width:16px;height:16px;flex:none; }
+#login-view .react-login-unavailable { opacity:.45;cursor:not-allowed; }
+#login-view .react-login-unavailable small {
+  position:absolute;right:12px;top:50%;transform:translateY(-50%);
+  font-size:9px;color:#e2bda8;
+}
+#login-view .react-login-divider {
+  display:flex;align-items:center;gap:12px;color:#858080;
+  font-size:11px;text-transform:uppercase;margin:4px 0;
+}
+#login-view .react-login-divider::before,
+#login-view .react-login-divider::after {
+  content:"";height:1px;flex:1;background:#373436;
+}
+#login-view .react-login-field { display:grid;gap:7px;font-size:11px;color:#bbb3ad; }
+#login-view .react-login-field input {
+  width:100%;height:44px;
+  padding:0 13px;border:1px solid #393739;border-radius:9px;
+  outline:0;background:#202022;color:#fff8f3;font-size:13px;
+}
+#login-view .react-login-field input::placeholder { color:#888183; }
+#login-view .react-login-field input:focus {
+  border-color:#be8d74;box-shadow:0 0 0 3px var(--login-accent-soft);
+}
+#login-view .react-login-primary {
+  margin-top:4px;
+  background:#b97a58;border-color:#b97a58;color:#fff;
+  font-weight:600;
+}
+#login-view .react-login-primary:hover:not(:disabled) {
+  background:#c38b69;border-color:#c38b69;
+}
+#login-view .react-login-primary:disabled { opacity:.55;cursor:wait; }
+#login-view .react-login-primary:focus-visible,
+#login-view .react-login-corporate:focus-visible {
+  outline:2px solid #c78f6f;outline-offset:3px;
+}
+#login-view .react-login-error {
+  margin-top:17px;padding:12px 14px;
+  background:#382220;border:1px solid #713a35;border-radius:8px;
+  color:#f5c8c1;font-size:12px;line-height:1.5;
+}
+/* Same institutional media geometry and crop as main. Other login controls stay on dev. */
+#login-view .react-login-visual {
+  position:relative;align-self:center;min-width:0;aspect-ratio:7 / 5;
+  overflow:hidden;border-radius:22px;background:#161617;isolation:isolate;
+}
+#login-view .react-login-visual video {
+  position:absolute;inset:0;display:block;width:100%;height:100%;
+  object-fit:cover;object-position:34% center;z-index:0;
+}
+#login-view .react-login-visual-fallback {
+  position:absolute;inset:0;display:grid;place-items:center;z-index:-1;
+  background:
+    radial-gradient(ellipse at 75% 22%,rgba(165,122,100,.33),transparent 52%),
+    linear-gradient(155deg,#413b3b 0%,#28282a 48%,#191a1d 100%);
+}
+#login-view .react-login-visual-fallback:before,
+#login-view .react-login-visual-fallback:after {
+  content:"";position:absolute;height:120%;width:1px;
+  background:linear-gradient(0deg,transparent,rgba(203,137,101,.3),transparent);
+  transform:rotate(34deg);
+}
+#login-view .react-login-visual-fallback:before { left:27%; }
+#login-view .react-login-visual-fallback:after { right:19%; }
+#login-view .react-login-visual-fallback img {
+  width:min(180px,35%);opacity:.11;filter:brightness(0) invert(1);
+}
+#login-view .react-login-visual:after {
+  content:"";position:absolute;inset:0;z-index:1;pointer-events:none;
+  background:linear-gradient(0deg,rgba(12,12,14,.93) 0%,rgba(12,12,14,.65) 21%,rgba(12,12,14,.18) 48%,transparent 70%);
+}
+#login-view .react-login-visual-caption {
+  position:absolute;z-index:2;bottom:38px;left:38px;right:38px;display:grid;gap:9px;
+  justify-items:start;text-align:left;
+}
+#login-view .react-login-visual-caption span {
+  font-size:10px;letter-spacing:.19em;font-weight:650;color:#e4b294;
+}
+#login-view .react-login-visual-caption strong {
+  display:block;max-width:min(540px,100%);text-wrap:balance;
+  font:400 clamp(22px,2.2vw,33px)/1.16 Georgia,serif;
+  letter-spacing:-.02em;color:#fff6ef;
+}
+@media(max-width:880px) {
+  #login-view .react-login-view { grid-template-rows:72px minmax(0,1fr); }
+  #login-view .react-login-header { height:72px;padding-inline:24px; }
+  #login-view .react-login-main { grid-template-columns:1fr;padding:0 24px 48px; }
+  #login-view .react-login-access { width:min(470px,100%);padding:38px 0; }
+  #login-view .react-login-visual { display:none; }
+}
+@media(max-width:480px) {
+  #login-view .react-login-brand img { width:42px;height:33px; }
+  #login-view .react-login-brand>span { font-size:17px; }
+  #login-view .react-login-main { padding:0 18px 30px; }
+  #login-view .react-login-access h1 { font-size:38px; }
+  #login-view .react-login-form { padding:18px;border-radius:15px; }
+  #login-view .react-login-unavailable small { display:none; }
+}
 @media(prefers-reduced-motion:reduce) {
-  #login-view .bo-login-film video {display:none}
-  #login-view .bo-login-film {background:#343735 url('/assets/mascarenhas-login-poster.jpg?v=20261027-3b74ad84') center/cover no-repeat}
-  #login-view .bo-login-playback {display:none}
-  #login-view .bo-login-microsoft {transition:none}
+  #login-view .react-login-view *,#login-view .react-login-view *::before { transition:none !important; }
+}
+
+/* 2026 login: restrained corporate presentation and isolated data-transition layer. */
+#login-view .react-login-access { width:min(420px,100%);padding:12px 0 32px; }
+#login-view .react-login-access h1 {
+  font:600 clamp(23px,2.05vw,29px)/1.24 Inter,ui-sans-serif,system-ui,sans-serif;
+  letter-spacing:-.036em;margin:0 0 26px;color:#f5f3f1;
+}
+#login-view .react-login-form{
+  display:grid;gap:17px;max-width:420px;
+  padding:25px;border:1px solid #373436;border-radius:18px;background:#171719;
+}
+#login-view .react-login-email-form{display:grid;gap:14px}
+#login-view .react-login-corporate,#login-view .react-login-primary {
+  height:44px;border-radius:9px;font-size:12.5px;transition:background .16s,border-color .16s;
+}
+#login-view .react-login-corporate{background:#303033;border-color:#404043;color:#f5f3f1}
+#login-view .react-login-corporate:hover:not(:disabled){background:#38383b;border-color:#5a5657}
+#login-view .react-login-microsoft-symbol{height:17px;width:17px;flex-shrink:0}
+#login-view .react-login-divider{margin:0;letter-spacing:.08em;font-size:10px;gap:14px}
+#login-view .react-login-field{gap:8px;font-size:11px}
+#login-view .react-login-field input{
+  height:44px;background:#202022;border:1px solid #393739;color:#fff8f3;
+}
+/* Institutional copper primary action, with exactly the same text style as Microsoft SSO. */
+#login-view .react-login-primary{
+  margin:0;background:#b97a58;color:#fff;border:1px solid #b97a58;
+  font-family:Inter,system-ui,sans-serif;font-size:12.5px;font-weight:500;
+  line-height:1;letter-spacing:normal;
+}
+#login-view .react-login-primary:hover:not(:disabled){
+  background:#c38b69;border-color:#c38b69;
+}
+#login-view .react-login-visual-caption span{color:#e4b294}
+#login-view .react-login-visual-caption strong{
+  max-width:570px;
+  font:400 clamp(25px,2.35vw,36px)/1.15 Georgia,'Times New Roman',serif;
+  letter-spacing:-.025em;
+}
+#login-transition-root { position:relative;z-index:25000; }
+#login-transition-root .mba-auth-transition {
+  position:fixed;inset:0;z-index:25000;isolation:isolate;
+  display:flex;align-items:center;justify-content:center;
+  background:#141414;color:#f5f3f1;
+  opacity:0;visibility:hidden;pointer-events:none;
+  transition:opacity .22s ease,visibility .22s;
+  font-family:Inter,ui-sans-serif,system-ui,sans-serif;
+}
+#login-transition-root .mba-auth-transition.is-visible{
+  opacity:1;visibility:visible;pointer-events:auto;
+}
+#login-transition-root .mba-auth-transition-content{
+  width:min(540px,85vw);display:grid;justify-items:center;gap:18px;
+}
+#login-transition-root .mba-auth-data-canvas{
+  width:100%;height:235px;max-height:30vh;display:block;
+}
+#login-transition-root .mba-auth-transition-content p{
+  margin:0;text-align:center;color:#f3f1ee;font-size:17px;
+  font-weight:500;line-height:1.5;letter-spacing:-.02em;
+}
+body.mba-auth-transition-hold .app-shell {visibility:hidden!important;pointer-events:none!important}
+body.mba-auth-transition-hold .login-screen {visibility:hidden!important}
+@media(max-width:880px) {
+  #login-view .react-login-access{padding:34px 0;}
+}
+@media(max-width:480px){
+  #login-view .react-login-access h1{font-size:25px;margin-bottom:21px}
+  #login-view .react-login-form{padding:20px;border-radius:15px}
+  #login-transition-root .mba-auth-transition-content{width:90vw}
+  #login-transition-root .mba-auth-data-canvas{height:170px}
+}
+@media(prefers-reduced-motion:reduce){
+  #login-transition-root .mba-auth-transition{transition:none}
+}
+
+
+/* Login hierarchy: editorial heading centered on its own access card. */
+#login-view .react-login-access { width:min(420px,100%); padding:10px 0 28px; }
+#login-view .react-login-access h1 {
+  width:100%; max-width:420px; margin:0 0 25px;
+  font:400 clamp(36px,3vw,46px)/1.13 Georgia,"Times New Roman",serif;
+  letter-spacing:-.042em; text-align:center; text-wrap:balance;
+}
+#login-transition-root .mba-auth-transition-content { gap:13px; }
+#login-transition-root .mba-auth-loading-indicator {
+  width:19px; height:19px; border:2px solid rgba(255,255,255,.18);
+  border-top-color:#e7b799; border-radius:50%;
+  animation:mba-loading-rotate .95s linear infinite;
+}
+@keyframes mba-loading-rotate { to { transform:rotate(360deg); } }
+@media(max-width:480px) {
+  #login-view .react-login-access h1 { font-size:34px; margin-bottom:24px; }
+}
+@media(prefers-reduced-motion:reduce) {
+  #login-transition-root .mba-auth-loading-indicator { animation:none; border-top-color:#e7b799; }
+}
+
+
+/* LOGIN_SOL_FIXED_20261102
+ * The login and auth transition always use Sol, independently of the
+ * authenticated app-shell theme or saved preference. No theme selector.
+ */
+body[data-react-login="true"] .login-screen {
+  background:#f7f6f2;
+}
+#login-view .react-login-view,
+#login-view .react-login-header {
+  background:#f7f6f2;
+  color:#282827;
+  color-scheme:light;
+}
+#login-view .react-login-brand { color:#282827; }
+#login-view .react-login-brand img {
+  filter:brightness(0) saturate(100%) opacity(.82);
+}
+#login-view .react-login-brand small { color:#a36b4e; }
+#login-view .react-login-access h1 { color:#282827; }
+#login-view .react-login-form {
+  background:#fff;
+  border-color:#e3dfd8;
+  box-shadow:0 12px 34px rgba(45,37,28,.045);
+}
+#login-view .react-login-corporate {
+  background:#f7f6f3;border-color:#dedbd6;color:#282827;
+}
+#login-view .react-login-corporate:hover:not(:disabled) {
+  background:#f0efeb;border-color:#c9beb6;
+}
+#login-view .react-login-divider { color:#86817d; }
+#login-view .react-login-divider::before,
+#login-view .react-login-divider::after { background:#e2dfda; }
+#login-view .react-login-field { color:#5b5754; }
+#login-view .react-login-field input {
+  background:#fff;border-color:#dcd9d4;color:#292827;color-scheme:light;
+}
+#login-view .react-login-field input::placeholder { color:#96918c; }
+#login-view .react-login-field input:focus {
+  border-color:#b97a58;
+  box-shadow:0 0 0 3px rgba(185,122,88,.14);
+}
+#login-view .react-login-primary {
+  background:#b97a58;border-color:#b97a58;color:#fff;
+}
+#login-view .react-login-primary:hover:not(:disabled) {
+  background:#a96747;border-color:#a96747;
+}
+#login-view .react-login-error {
+  background:#fff5f2;border-color:#edc6bd;color:#8f3d33;
+}
+
+/* The loading field always follows the Sol palette. */
+#login-transition-root .mba-auth-transition {
+  background:#f7f6f2;
+  color:#292827;
+  color-scheme:light;
+  transition:opacity .28s ease,visibility .28s;
+}
+#login-transition-root .mba-auth-transition-content p { color:#34302d; }
+#login-transition-root .mba-auth-loading-dots {
+  display:flex;align-items:center;justify-content:center;gap:8px;min-height:20px;
+}
+#login-transition-root .mba-auth-loading-dots span {
+  width:7px;height:7px;border-radius:50%;background:#a36d4e;
+  animation:mba-login-dot-pulse 1.15s ease-in-out infinite;
+}
+#login-transition-root .mba-auth-loading-dots span:nth-child(2) { animation-delay:.17s; }
+#login-transition-root .mba-auth-loading-dots span:nth-child(3) { animation-delay:.34s; }
+@keyframes mba-login-dot-pulse {
+  0%,65%,100% { opacity:.34;transform:translateY(0) scale(.86); }
+  30% { opacity:1;transform:translateY(-4px) scale(1); }
+}
+#login-view .react-login-access { animation:mba-login-entrance .5s ease-out both; }
+#login-view .react-login-visual { animation:mba-login-entrance .65s ease-out both; }
+@keyframes mba-login-entrance {
+  from {opacity:0;transform:translateY(9px);}
+  to {opacity:1;transform:translateY(0);}
+}
+@media(prefers-reduced-motion:reduce) {
+  #login-view .react-login-access,#login-view .react-login-visual {animation:none!important;}
+  #login-transition-root .mba-auth-loading-dots span {animation:none!important;opacity:1;}
 }

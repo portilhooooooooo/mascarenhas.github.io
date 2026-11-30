@@ -1,4 +1,4 @@
-import { StrictMode, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { type FormEvent, StrictMode, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import './login.css';
@@ -13,53 +13,14 @@ type AuthWindow = Window & typeof globalThis & {
   };
 };
 
-const VIDEO_SRC = '/assets/mascarenhas-login.mp4?v=20261027-3b74ad84';
-const VIDEO_POSTER = '/assets/mascarenhas-login-poster.jpg?v=20261027-3b74ad84';
-
 function transitionIsActive(): boolean {
   return document.body.classList.contains('auth-loading')
     || document.body.classList.contains('auth-validating')
     || document.body.classList.contains('mba-auth-transition-hold');
 }
 
-function prefersReducedMotion(): boolean {
-  return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
-}
-
-// Institutional media from the approved 27 November prototype.
-function InstitutionalVideo() {
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const [paused, setPaused] = useState(true);
-  const [reduced, setReduced] = useState(prefersReducedMotion);
-  useEffect(() => {
-    const media = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const sync = () => setReduced(media.matches);
-    media.addEventListener('change', sync);
-    return () => media.removeEventListener('change', sync);
-  }, []);
-  useEffect(() => {
-    const video = videoRef.current;
-    if (!video) return;
-    if (reduced) { video.pause(); return; }
-    void video.play().catch(() => { setPaused(true); });
-  }, [reduced]);
-  const toggle = async () => {
-    const video = videoRef.current;
-    if (!video || reduced) return;
-    if (video.paused) { try { await video.play(); } catch { setPaused(true); } }
-    else video.pause();
-  };
-  return <figure className="bo-login-film" aria-label="Vídeo institucional do Mascarenhas Barbosa">
-    <video ref={videoRef} autoPlay={!reduced} muted loop playsInline preload={reduced ? 'none' : 'metadata'}
-      poster={VIDEO_POSTER} disablePictureInPicture aria-label="Vídeo institucional"
-      onPlay={() => setPaused(false)} onPause={() => setPaused(true)}>
-      <source src={VIDEO_SRC} type="video/mp4"/>
-    </video>
-    {!reduced ? <button className="bo-login-playback" type="button" onClick={() => void toggle()}>{paused ? 'Reproduzir vídeo' : 'Pausar vídeo'}</button> : null}
-  </figure>;
-}
-
 function LoginPage() {
+  const [email, setEmail] = useState('');
   const [authState, setAuthState] = useState<LoginState>(() =>
     (window as AuthWindow).MBA_AUTH?.getLoginState?.() || { busy: false, error: null }
   );
@@ -104,33 +65,58 @@ function LoginPage() {
       setAuthState({ busy: false, error: 'Não foi possível iniciar o acesso com Microsoft.' });
     }
   };
+  const submitEmail = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    // This option preserves the existing corporate Microsoft SSO; it is not a new identity provider.
+    void startMicrosoftLogin();
+  };
 
   const overlayRoot = document.getElementById('login-transition-root');
   const preparing = authState.busy || validating;
+
   return <>
-    <div className="react-login-view bo-login-page">
-      <header className="bo-login-masthead">
-        <div className="bo-login-frame"><div className="bo-login-brand">
-          <img src="/favicon-copper.svg" alt=""/>
-          <span className="bo-login-brand-rule" aria-hidden="true"/>
-          <span className="bo-login-brand-name"><strong>Mascarenhas Barbosa</strong><small>Central de Produtos</small></span>
-        </div></div>
-      </header>
-      <main className="bo-login-main">
-        <div className="bo-login-frame bo-login-composition">
-          <section className="bo-login-access" aria-labelledby="access-title">
-            <p className="bo-login-eyebrow">Acesso institucional</p>
-            <h1 id="access-title">Backoffice<span aria-hidden="true">.</span></h1>
-            <p className="bo-login-description">Acesse sua conta institucional.</p>
-            <button className="bo-login-microsoft react-login-corporate" type="button"
-              onClick={() => void startMicrosoftLogin()} disabled={preparing} aria-busy={authState.busy}>
-              <svg viewBox="0 0 23 23" aria-hidden="true"><rect width="11" height="11" fill="#f25022"/><rect x="12" width="11" height="11" fill="#7fba00"/><rect y="12" width="11" height="11" fill="#00a4ef"/><rect x="12" y="12" width="11" height="11" fill="#ffb900"/></svg>
-              {authState.busy ? 'Entrando…' : 'Entrar com Microsoft'}
-            </button>
-            {authState.error ? <p className="bo-login-status" role="alert">{authState.error}</p> : null}
-          </section>
-          <InstitutionalVideo/>
+    <div className="react-login-view">
+      <header className="react-login-header" aria-label="Mascarenhas Barbosa Backoffice">
+        <div className="react-login-brand">
+          <img src="/favicon-white.svg?v=20261013-original-mark" alt="" aria-hidden="true"/>
+          <span>Mascarenhas Barbosa<small>BACKOFFICE</small></span>
         </div>
+      </header>
+      <main className="react-login-main">
+        <section className="react-login-access" aria-labelledby="react-login-title">
+          <h1 id="react-login-title">Explore como estamos trabalhando</h1>
+          <div className="react-login-form">
+            <button className="react-login-corporate" type="button"
+              onClick={() => void startMicrosoftLogin()} disabled={authState.busy} aria-busy={authState.busy}>
+              <svg className="react-login-microsoft-symbol" aria-hidden="true" viewBox="0 0 24 24">
+                <path fill="#F35325" d="M1 1h10v10H1z"/>
+                <path fill="#81BC06" d="M13 1h10v10H13z"/>
+                <path fill="#05A6F0" d="M1 13h10v10H1z"/>
+                <path fill="#FFBA08" d="M13 13h10v10H13z"/>
+              </svg>
+              Continuar com a Microsoft
+            </button>
+            <div className="react-login-divider" aria-hidden="true">OU</div>
+            <form className="react-login-email-form" onSubmit={submitEmail}>
+              <label className="react-login-field" htmlFor="login-display-email">
+                <span>E-mail corporativo</span>
+                <input id="login-display-email" name="display-email" type="email" inputMode="email" required
+                  autoComplete="email" placeholder="Digite seu e-mail corporativo" value={email}
+                  disabled={authState.busy} onChange={event => setEmail(event.target.value)}/>
+              </label>
+              <button className="react-login-primary" type="submit"
+                aria-busy={authState.busy} disabled={authState.busy}>Continuar</button>
+            </form>
+          </div>
+          {authState.error ? <div className="react-login-error" role="alert">{authState.error}</div> : null}
+        </section>
+        <aside className="react-login-visual" aria-label="Identidade visual Mascarenhas Barbosa">
+          <video autoPlay muted playsInline loop preload="auto"
+            poster="/assets/mascarenhas-login-poster.jpg?v=20261027-3b74ad84"
+            aria-label="Vídeo institucional do escritório Mascarenhas Barbosa">
+            <source src="/assets/mascarenhas-login.mp4?v=20261027-3b74ad84" type="video/mp4"/>
+          </video>
+        </aside>
       </main>
     </div>
     {overlayRoot ? createPortal(<InstitutionalLoading visible={preparing}/>, overlayRoot) : null}
