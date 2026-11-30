@@ -169,10 +169,10 @@ export function TasksApp() {
   const [tab, setTab] = useState<'management' | 'execution' | 'results'>(currentTaskTab);
   const [visitedTabs,setVisitedTabs] = useState(() => new Set([currentTaskTab()]));
   useEffect(() => { setVisitedTabs(previous => previous.has(tab) ? previous : new Set([...previous,tab])); }, [tab]);
-  const [selectedAssignee, setSelectedAssignee] = useState('mine');
+  const [selectedAssignee, setSelectedAssignee] = useState(() => mbaWindow.MBA_CURRENT_USER?.is_master_admin || mbaWindow.MBA_CURRENT_USER?.permissions?.['tasks.view_others'] === true ? 'all' : 'mine');
   const [assigneeTotals, setAssigneeTotals] = useState<AssigneeTotal[]>([]);
   const [assigneeError, setAssigneeError] = useState<string | null>(null);
-  const assigneeScopeRef = useRef('mine');
+  const assigneeScopeRef = useRef(selectedAssignee);
   const [selectedType, setSelectedType] = useState('all');
   const [selectedUf, setSelectedUf] = useState('all');
   const [search, setSearch] = useState('');
@@ -256,6 +256,8 @@ export function TasksApp() {
   useEffect(() => {
     let lastIdentity = sessionFingerprint(mbaWindow.MBA_CURRENT_USER);
     const resetSession = () => {
+      const next = mbaWindow.MBA_CURRENT_USER;
+      const defaultScope = next?.is_master_admin || next?.permissions?.['tasks.view_others'] === true ? 'all' : 'mine';
       refreshGeneration.current += 1;
       lastSuccessfulTaskLoad.current = 0;
       processCache.current.clear();
@@ -263,8 +265,8 @@ export function TasksApp() {
       setTasks([]);
       setVisibleTasks([]);
       setAssigneeTotals([]);
-      assigneeScopeRef.current = 'mine';
-      setSelectedAssignee('mine');
+      assigneeScopeRef.current = defaultScope;
+      setSelectedAssignee(defaultScope);
       setActiveKey(null);
       setDeferredKeys([]);
       setLinkedPreview(null); setLinkedError(null);
@@ -413,7 +415,8 @@ export function TasksApp() {
       lastSuccessfulTaskLoad.current = Date.now();
       void refreshAssigneeTotals();
 
-      const available = nextTasks.filter(task => isTaskActive(task) && taskAssignedToUser(task, user, manager)).sort(compareTasks);
+      const sourceTasks = canViewOtherTasks && assigneeScopeRef.current === 'all' ? nextVisibleTasks : nextTasks.filter(task => taskAssignedToUser(task, user, manager));
+      const available = sourceTasks.filter(isTaskActive).sort(compareTasks);
       if (!available.length) {
         setActiveKey(null);
         return;
