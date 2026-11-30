@@ -123,6 +123,7 @@ function UploadField({
 export function ProtocolCollectionRenderer({ api, process, onCompleted, onSkipped }: Props) {
   const [draft, setDraft] = useState<Draft>(() => ({ ...(draftCache.get(process.id) || emptyDraft()), mode: null, reason: null, notes: '' }));
   const [busy, setBusy] = useState(false);
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const generations = useRef<Record<DocumentKind, number>>({ defesa: 0, protocolo: 0 });
   // Somente um clique/ativação real no botão Salvar e próximo autoriza a gravação.
@@ -133,6 +134,8 @@ export function ProtocolCollectionRenderer({ api, process, onCompleted, onSkippe
   useEffect(() => {
     const cached: Draft = { ...(draftCache.get(process.id) || emptyDraft()), mode: null, reason: null, notes: '' };
     setDraft(cached);
+    setDetailsOpen(false);
+    saveIntent.current = false;
     setBusy(false);
     setError(null);
   }, [process.id]);
@@ -186,7 +189,7 @@ export function ProtocolCollectionRenderer({ api, process, onCompleted, onSkippe
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (!saveIntent.current || submitting.current || busy) return;
+    if (!detailsOpen || !saveIntent.current || submitting.current || busy) return;
     saveIntent.current = false;
     setError(null);
 
@@ -277,8 +280,8 @@ export function ProtocolCollectionRenderer({ api, process, onCompleted, onSkippe
       }}
     >
       <div className="protocol-collection-content">
-        <TaskQuestion number="01" question="Você consegue anexar a defesa e o protocolo na tarefa abaixo?"><OptionGroup name="protocol-can-attach" value={draft.mode === null ? null : draft.mode === 'documents' ? 'sim' : 'nao'} onChange={value => patchDraft({mode: value === 'sim' ? 'documents' : 'error', reason: null, notes: ''})} options={[{value:'sim',label:'Sim'},{value:'nao',label:'Não'}]} disabled={busy}/></TaskQuestion>
-        {draft.mode === 'documents' ? (
+        {!detailsOpen ? <TaskQuestion number="01" question="Você consegue anexar a defesa e o protocolo na tarefa abaixo?"><OptionGroup name="protocol-can-attach" value={draft.mode === null ? null : draft.mode === 'documents' ? 'sim' : 'nao'} onChange={value => patchDraft({mode: value === 'sim' ? 'documents' : 'error', reason: null, notes: ''})} options={[{value:'sim',label:'Sim'},{value:'nao',label:'Não'}]} disabled={busy}/></TaskQuestion> : null}
+        {detailsOpen && draft.mode === 'documents' ? (
         <div className="protocol-upload-stack">
           <UploadField
             label="Defesa"
@@ -299,7 +302,7 @@ export function ProtocolCollectionRenderer({ api, process, onCompleted, onSkippe
         </div>
 
         ) : null}
-        {draft.mode === 'error' ? (
+        {detailsOpen && draft.mode === 'error' ? (
           <section className="protocol-error-panel">
             <TaskQuestion number="02" question="Por que a coleta não pôde ser concluída?">
               <OptionGroup
@@ -317,7 +320,13 @@ export function ProtocolCollectionRenderer({ api, process, onCompleted, onSkippe
         {error ? <p className="task-renderer-error" role="alert">{error}</p> : null}
       </div>
 
-      <TaskActionBar busy={busy} onSkip={() => void skip()} onSaveIntent={() => { saveIntent.current = true; }} ready={draft.mode === 'documents' ? documentsReady : draft.mode === 'error' && Boolean(draft.reason)}/>
+      <TaskActionBar busy={busy} onSkip={() => void skip()}
+        onAdvance={!detailsOpen ? () => { if (draft.mode) setDetailsOpen(true); } : undefined}
+        advanceReady={draft.mode !== null}
+        onBack={detailsOpen ? () => { saveIntent.current = false; setDetailsOpen(false); } : undefined}
+        showSubmit={detailsOpen}
+        onSaveIntent={() => { saveIntent.current = true; }}
+        ready={draft.mode === 'documents' ? documentsReady : draft.mode === 'error' && Boolean(draft.reason)}/>
     </TaskForm>
   );
 }

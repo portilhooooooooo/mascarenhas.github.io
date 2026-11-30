@@ -10,14 +10,19 @@ export function TaskQuestion({ number, question, children }: { number: string; q
   return <section className="task-question"><h3><span className="task-question-number">{/^[0-9]+$/.test(number) ? number.padStart(2, '0') : number}</span><span>{question}</span></h3><div className="task-question-body">{children}</div></section>;
 }
 
-export function TaskActionBar({ busy, ready = true, onSkip, onSaveIntent, skipLabel = 'Pular esse prazo', submitLabel = 'Salvar e próximo', busyLabel = 'Salvando…' }: {
+export function TaskActionBar({ busy, ready = true, onSkip, onSaveIntent, skipLabel = 'Pular esse prazo', submitLabel = 'Salvar e próximo', busyLabel = 'Salvando…', showSubmit = true, onAdvance, advanceReady = false, onBack }: {
   busy: boolean; ready?: boolean; onSkip?: () => void; onSaveIntent?: () => void;
   skipLabel?: string; submitLabel?: string; busyLabel?: string;
+  showSubmit?: boolean; onAdvance?: () => void; advanceReady?: boolean; onBack?: () => void;
 }) {
   const qa = useContext(QaNavigation);
   return <footer className="task-renderer-footer">
-    {onSkip ? <button className="secondary-button" type="button" disabled={busy} onClick={onSkip}>{skipLabel}</button> : null}
-    <button className="primary-button" type="submit" onClick={onSaveIntent} disabled={busy || !ready || (qa !== null && !qa.canSubmit)}>{busy ? busyLabel : submitLabel}</button>
+    <div className="task-action-left">
+      {onBack ? <button className="secondary-button" type="button" disabled={busy} onClick={onBack}>Anterior</button> : null}
+      {onAdvance ? <button className="secondary-button task-next-button" type="button" disabled={busy || !advanceReady} onClick={onAdvance}>Próximo</button> : null}
+      {onSkip ? <button className="secondary-button task-skip-button" type="button" disabled={busy} onClick={onSkip}>{skipLabel}</button> : null}
+    </div>
+    {showSubmit && (qa === null || (qa.canSubmit && (ready || busy))) ? <button className="primary-button task-final-submit" type="submit" onClick={onSaveIntent} disabled={busy || !ready || (qa !== null && !qa.canSubmit)}>{busy ? busyLabel : submitLabel}</button> : null}
   </footer>;
 }
 
@@ -262,7 +267,7 @@ function ProgressiveTaskForm({ children, draftKey = '', stages, stageStates, dyn
       <nav className="qa-keyboard-nav" aria-label="Navegação da análise">
         <button type="button" onClick={previous} disabled={current === 0}>← Anterior <kbd>Backspace</kbd></button>
         <span><kbd>1–9</kbd> Responder · <kbd>Enter</kbd> {navigation.canSubmit ? (submitOnFinalEnter ? 'Salvar análise' : 'Não conclui a análise') : 'Avançar'}</span>
-        {current < total - 1 ? <button type="button" className="qa-next-button" onClick={next}>Próximo →</button> : null}
+        {current < total - 1 ? <button type="button" className="qa-next-button" onClick={next}>Próximo</button> : null}
       </nav>
       <QaNavigation.Provider value={navigation}>{actions}</QaNavigation.Provider>
     </div>

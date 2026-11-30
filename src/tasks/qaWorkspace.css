@@ -251,8 +251,7 @@
   padding: 7px 12px;
   font-size: 11px;
 }
-/* Save stays visible for mouse and keyboard users on every step.
-   TaskActionBar continues to disable it until the final question is reached. */
+/* Save is rendered only when a progressive flow is ready to conclude. */
 html[data-mba-theme='lua'] .qa-option-key,html[data-mba-theme='lua'] .qa-keyboard-nav kbd { color: var(--mba-text-2); }
 
 @media (max-width: 1130px) {

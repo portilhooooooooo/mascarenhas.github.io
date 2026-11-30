@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { CheckCircle2, Copy } from 'lucide-react';
+import { CheckCircle2, Copy, X } from 'lucide-react';
+import { itemSchedule } from './TaskCalendar';
 import { taskTypeLabel, type Task, type TaskProcess } from './model';
 import './taskExecution.css';
 
@@ -14,11 +15,32 @@ function formatCnj(number: string) {
     : number;
 }
 
-export function ProcessHeading({ task, process }: { task: Task; process: TaskProcess }) {
+function contextDate(value: unknown): string | null {
+  if (!value) return null;
+  const text = String(value);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(text)) {
+    const [year, month, day] = text.split('-');
+    return `${day}/${month}/${year}`;
+  }
+  const date = new Date(text);
+  return Number.isNaN(date.getTime()) ? null : date.toLocaleDateString('pt-BR');
+}
+
+export function ProcessHeading({ task, process, onClose }: { task: Task; process: TaskProcess; onClose?: () => void }) {
   const [copied, setCopied] = useState(false);
   const [copyError, setCopyError] = useState(false);
   useEffect(() => { setCopied(false); setCopyError(false); }, [process.id]);
-  return <header className="execution-process-heading"><div><small aria-label="Tipo de tarefa">{taskTypeLabel(task.type)}</small><h2>{process.case_number ? formatCnj(process.case_number) : 'Processo sem número'}</h2></div><button type="button" className="execution-copy" disabled={!process.case_number} onClick={async () => {
+  const metadata = process.source_metadata || {};
+  const received = contextDate(process.received_at || metadata.received_at);
+  const queueEntry = !received ? contextDate(process.created_at) : null;
+  const fatal = contextDate(metadata.fatal_deadline);
+  const schedule = itemSchedule({ task, process });
+  return <header className="execution-process-heading"><div className="execution-heading-main"><small aria-label="Tipo de tarefa">{taskTypeLabel(task.type)}</small><h2>{process.case_number ? formatCnj(process.case_number) : 'Processo sem número'}</h2>
+    {onClose && (received || queueEntry || fatal || schedule.overdue) ? <div className="execution-heading-context">
+      {received ? <span>Recebimento: {received}</span> : queueEntry ? <span>Entrada na fila: {queueEntry}</span> : null}
+      {fatal ? <span>Fatal: {fatal}</span> : null}
+      {schedule.overdue ? <span className="tcal-overdue-flag" title={schedule.original || undefined}>Em atraso</span> : null}
+    </div> : null}</div><div className="execution-heading-actions"><button type="button" className="execution-copy" disabled={!process.case_number} onClick={async () => {
     try { await navigator.clipboard.writeText(process.case_number!); setCopied(true); setCopyError(false); } catch { setCopyError(true); }
-  }}>{copied ? <CheckCircle2 size={14}/> : <Copy size={14}/>} {copied ? 'Copiado' : 'Copiar processo'}</button>{copyError ? <span role="status">Não foi possível copiar. Selecione o número acima.</span> : null}</header>;
+  }}>{copied ? <CheckCircle2 size={14}/> : <Copy size={14}/>} {copied ? 'Copiado' : 'Copiar processo'}</button>{onClose ? <button type="button" className="execution-close" onClick={onClose} aria-label="Fechar e voltar à visualização"><X size={14}/></button> : null}</div>{copyError ? <span role="status">Não foi possível copiar. Selecione o número acima.</span> : null}</header>;
 }
