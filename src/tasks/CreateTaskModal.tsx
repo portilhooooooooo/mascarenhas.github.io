@@ -48,7 +48,7 @@ export function CreateTaskModal({api,onClose,onCreated}:Props) {
     <form className="task-react-modal task-create-v4" role="dialog" aria-modal="true" aria-label="Nova tarefa" onSubmit={submit}>
       <header><div><h2>Nova tarefa</h2></div><button type="button" className="task-modal-close" aria-label="Fechar" disabled={busy} onClick={onClose}>×</button></header>
       <label className="task-text-field"><span>Processo(s)</span><textarea className="task-create-processes" autoFocus rows={3} value={processes} disabled={busy||!!imported} onChange={e=>setProcesses(e.target.value)} placeholder="Cole um ou mais números CNJ, um por linha"/></label>
-      <label className="task-select-field"><span>Prazo</span><select value={type} disabled={busy||!!imported} onChange={e=>setType(e.target.value)}>{DEADLINE_CATALOG.map(item=><option key={item.id} value={item.id} disabled={!item.manual}>{item.label}{item.manual?'':' — fluxo específico'}</option>)}</select></label>
+      <label className="task-select-field"><span>Prazo</span><select value={type} disabled={busy||!!imported} onChange={e=>setType(e.target.value)}>{DEADLINE_CATALOG.filter(item=>item.manual).map(item=><option key={item.id} value={item.id}>{item.label}</option>)}</select></label>
       <div className="task-modal-grid">
         <label className="task-select-field"><span>Prioridade</span><select value={priority} disabled={busy||!!imported} onChange={e=>setPriority(e.target.value)}><option value="low">Baixa</option><option value="medium">Média</option><option value="high">Alta</option></select></label>
         <label className="task-text-field"><span>Data limite</span><input type="date" required value={deadline} disabled={busy||!!imported} onChange={e=>setDeadline(e.target.value)}/></label>
