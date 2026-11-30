@@ -100,3 +100,8 @@
 .task-card-shell .tasks-renderer-body{min-height:0;overflow:auto}
 @media(max-width:1000px){#tarefas .task-agenda-filters .queue-station-filters{grid-template-columns:repeat(2,minmax(0,1fr))!important}.tcal-nav{margin-left:0}}
 @media(max-width:700px){#tarefas .task-agenda-filters .queue-station-filters{gap:7px}.tcal-scroll{overflow:visible}.tcal-monthly .tcal-scroll{overflow:auto}.tcal-monthly .tcal-grid{min-width:560px}.tcal-item-main{flex-direction:column;align-items:flex-start;gap:3px}.tcal-weekly .tcal-scroll{overflow:auto}.tcal-kanban-scroll{flex:none;height:460px}.task-card-layer{padding:8px}.task-card-layer>.task-card-shell{height:min(86dvh,680px);max-height:calc(100dvh - 16px)}}
+
+/* Overdue work stays visible without changing the original due date. */
+.tcal-overdue-flag{display:inline-flex;align-items:center;justify-self:start;flex:none;max-width:100%;padding:2px 6px;border-radius:5px;background:color-mix(in srgb,#c75050 14%,transparent);color:var(--mba-danger,#bd4848);font-size:10px;font-weight:600;line-height:1.3;white-space:nowrap}
+.tcal-item.compact .tcal-overdue-flag{font-size:9px;padding:1px 4px}
+.tcal-kanban-items>.tcal-item.tcal-overdue .tcal-overdue-flag{grid-column:1/-1}
