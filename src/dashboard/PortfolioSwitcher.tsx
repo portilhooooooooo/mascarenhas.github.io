@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, ChevronDown } from 'lucide-react';
 
@@ -24,6 +24,7 @@ const OPTIONS = [
 type MenuPosition = { top: number; left: number; width: number };
 
 export function PortfolioSwitcher() {
+  const iconId = `bo-client-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
   const [profile, setProfile] = useState<Profile | null>(() => shellWindow.MBA_CURRENT_USER || null);
   const [revision, setRevision] = useState(0);
   const [open, setOpen] = useState(false);
@@ -133,12 +134,22 @@ export function PortfolioSwitcher() {
         disabled={options.length < 2}
         onClick={toggle}
       >
-        <svg className="sidebar-portfolio-trigger-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M7 4.5h10a2 2 0 0 1 2 2V8" />
-          <path d="M4.5 7.5h11a2 2 0 0 1 2 2v1" />
-          <rect x="3" y="10.5" width="16" height="10" rx="2" />
-          <path d="M7 14h5" />
-          <path d="M7 17h3" />
+        <svg className="sidebar-portfolio-trigger-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <defs>
+            <linearGradient id={`${iconId}-back`} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stopColor="#A87960" /><stop offset="1" stopColor="#694635" />
+            </linearGradient>
+            <linearGradient id={`${iconId}-front`} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stopColor="#F2AE84" /><stop offset="1" stopColor="#B96E49" />
+            </linearGradient>
+          </defs>
+          <rect x="7" y="2.5" width="14" height="13" rx="2.5" fill={`url(#${iconId}-back)`} />
+          <rect x="4.5" y="5.5" width="15" height="13" rx="2.5" fill="#98684F" />
+          <rect x="2.5" y="9" width="16" height="12.5" rx="2.7" fill={`url(#${iconId}-front)`} />
+          <circle cx="7.5" cy="13.3" r="1.6" fill="#694635" />
+          <path d="M4.8 18.3v-.8a2.7 2.7 0 0 1 5.4 0v.8z" fill="#694635" />
+          <rect x="12" y="13" width="4" height="1.6" rx=".8" fill="#694635" />
+          <rect x="12" y="16.5" width="3" height="1.6" rx=".8" fill="#694635" />
         </svg>
         <span className="sidebar-portfolio-active-name">{active.label}</span>
         {options.length > 1 && <ChevronDown className="sidebar-portfolio-chevron" aria-hidden="true" />}
