@@ -12,7 +12,11 @@ const shell=read('src/dashboard/main.tsx');
 const theme=read('brand-theme.js');
 
 test('marca original e fonte Instrument Sans alinhada ao shell',()=>{
-  assert.match(html, /<img class="brand-symbol" src="\/favicon-copper\.svg\?v=20261116-cobre" alt="Mascarenhas Barbosa">/);
+  assert.match(html, /<svg class="brand-symbol" data-bo-brand="soft-depth"[^>]+aria-label="Mascarenhas Barbosa"/);
+  const originalBrand = read('favicon-copper.svg').match(/href="(data:image\/png;base64,[^"]+)"/)[1];
+  const brandIcon = html.match(/<svg class="brand-symbol"[\s\S]*?<\/svg>/)[0];
+  assert.ok(brandIcon.includes(originalBrand), 'The original mark alpha must be preserved');
+  assert.match(brandIcon, /mask="url\(#bo-brand-mask\)"/);
   assert.match(html, /<span class="brand-word">Backoffice<\/span>/);
   assert.doesNotMatch(html, /<span class="brand-word">Central de Produtos/);
   assert.match(css,/\.sidebar \.brand \.brand-word \{[\s\S]*?font:600 13px\/1\.1 "Instrument Sans"/);
