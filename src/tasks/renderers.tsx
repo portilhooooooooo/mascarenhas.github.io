@@ -5,7 +5,9 @@ import type { Task, TaskProcess } from './model';
 import { DefenseAnalysisFlow, type DefenseAnalysisDraft } from './DefenseAnalysisFlow';
 import { ClosingAnalysisFlow, type ClosingAnalysisDraft, type ClosingPrefill } from './ClosingAnalysisFlow';
 import type { ApiRequest } from './renderersLegacy';
+import { ClosingTaskV8, type ClosingTaskDraft } from './ClosingTaskV8';
 import { clearQaDraft } from './qaDraft';
+import { useTaskTelemetry } from './taskTelemetry';
 
 export { AgreementRenderer, LiminarRenderer, OptionGroup, PaymentRenderer, UnsupportedRenderer } from './renderersLegacy';
 export type { ApiRequest } from './renderersLegacy';
@@ -121,9 +123,12 @@ function closingSentenceHint(process: TaskProcess): string | undefined {
 export function ClosingRenderer({ api, task, process, draftKey = '', onCompleted, onSkipped, onDeferred }: BaseRendererProps & { onDeferred: (process: TaskProcess, reopenAt: string) => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const classifierClassification = closingClassifierClassification(process);
+  const v8 = process.workflow_version === 8;
+  const telemetry=useTaskTelemetry(api,process.id,v8);
+  const classifierClassification = v8 ? null : closingClassifierClassification(process);
   const [closingPrefill, setClosingPrefill] = useState<{ processId: string; values: ClosingPrefill } | null>(null);
   useEffect(() => {
+    if (v8) return;
     let active = true;
     void api('/api/task-processes/' + process.id + '/encerramento-prefill')
       .then((values: ClosingPrefill) => {
@@ -133,7 +138,7 @@ export function ClosingRenderer({ api, task, process, draftKey = '', onCompleted
       })
       .catch(() => { /* Sem evidência, o formulário permanece normal. */ });
     return () => { active = false; };
-  }, [api, process.id]);
+  }, [api, process.id, v8]);
   const onPhaseEntered = useCallback((index: number, stage: string) => {
     if (document.hidden || !document.getElementById('tarefas')?.classList.contains('active')) return;
     void api(`/api/task-processes/${process.id}/analysis-activity`, {
@@ -141,7 +146,8 @@ export function ClosingRenderer({ api, task, process, draftKey = '', onCompleted
     }).catch(() => { /* A telemetria não pode bloquear a execução humana. */ });
   }, [api, process.id]);
 
-  const submit = async (draft: ClosingAnalysisDraft) => {
+  const submit = async (draft: ClosingAnalysisDraft | ClosingTaskDraft) => {
+    telemetry?.record('analysis_submit_requested');
     setBusy(true);
     setError(null);
     try {
@@ -149,11 +155,14 @@ export function ClosingRenderer({ api, task, process, draftKey = '', onCompleted
         method: 'POST',
         body: JSON.stringify(draft),
       });
+      telemetry?.record('analysis_completed');
+      void telemetry?.flush();
       clearQaDraft(draftKey);
       window.dispatchEvent(new CustomEvent('mba:closing-analysis-saved'));
       if (saved?.reopen_at) onDeferred(process, String(saved.reopen_at));
       else onCompleted(process);
     } catch (cause: any) {
+      telemetry?.record('analysis_save_failed');
       setError(cause?.message || 'Não foi possível salvar a análise de encerramento.');
     } finally {
       setBusy(false);
@@ -165,6 +174,8 @@ export function ClosingRenderer({ api, task, process, draftKey = '', onCompleted
     setError(null);
     try {
       await api(`/api/task-processes/${process.id}/skip`, { method: 'POST', body: '{}' });
+      telemetry?.record('analysis_skipped');
+      void telemetry?.flush();
       clearQaDraft(draftKey);
       onSkipped(process);
     } catch (cause: any) {
@@ -174,6 +185,8 @@ export function ClosingRenderer({ api, task, process, draftKey = '', onCompleted
     }
   };
 
+  const previewClosing = useCallback(async (draft: ClosingTaskDraft) => api(`/api/task-processes/${process.id}/encerramento-preview`, {method:'POST',body:JSON.stringify(draft)}),[api,process.id]);
+  if(v8) return <ClosingTaskV8 onTelemetry={telemetry?.record} onPreview={previewClosing} draftKey={draftKey} busy={busy} error={error} onSubmit={submit} onSkip={skip}/>;
   return <ClosingAnalysisFlow
     cnj={process.case_number || 'Processo sem número'}
     draftKey={draftKey}

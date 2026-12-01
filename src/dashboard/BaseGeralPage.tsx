@@ -1,4 +1,5 @@
 import {SelectMenu} from './SelectMenu';
+import {CadastroCpjCards} from './CadastroCpjCards';
 import { DashboardRecovery, MetricDots } from './dashboardFeedback';
 import {runtimeQueries,runtimeScope} from '../tasks/runtimeQueries';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -115,7 +116,7 @@ const fromValues = (values: string[]) => [
   { value: '', label: 'Todos' }, ...values.map(value => ({ value, label: value })),
 ];
 
-export function BaseGeralPage({visible=true}:{visible?:boolean}) {
+export function BaseGeralPage({visible=true,cardsOnly=false}:{visible?:boolean;cardsOnly?:boolean}) {
   const [portfolio, setPortfolio] = useState(() => (window as Env).MBA_API?.getPortfolioId?.() || '');
   const [revision, setRevision] = useState(0);
   const [entryStart, setEntryStart] = useState('');
@@ -152,11 +153,11 @@ export function BaseGeralPage({visible=true}:{visible?:boolean}) {
   const comparable = !entryStart && !entryEnd && !product && !situation && !resolution;
   const canSeeClosings = ['agibank_enter','agibank_mba','nubank_mba'].includes(portfolio)
     && (window as Window & { MBA_CURRENT_USER?: { permissions?: Record<string, boolean> } }).MBA_CURRENT_USER?.permissions?.['encerramentos.view'] === true;
-  const closingComparable = comparable && !uf && canSeeClosings;
+  const closingComparable = !cardsOnly && comparable && !uf && canSeeClosings;
 
   const visibleRef=useRef(visible); visibleRef.current=visible;
   const refresh = useCallback(async (force = false) => {
-    if(!visibleRef.current)return;
+    if(!visibleRef.current||cardsOnly)return;
     const sequence = ++requestSequence.current;
     const api = getApi();
     const queryKey=['runtime-v2',runtimeScope(),'base-geral',filterQuery] as const;
@@ -175,7 +176,7 @@ export function BaseGeralPage({visible=true}:{visible?:boolean}) {
     } finally {
       if (sequence === requestSequence.current) setPending(false);
     }
-  }, [filterKey, filterQuery]);
+  }, [cardsOnly, filterKey, filterQuery]);
 
   const refreshBilling = useCallback(async (force = false) => {
     if (!visibleRef.current || portfolio !== 'agibank_mba' || !canViewBilling) return;
@@ -283,7 +284,7 @@ export function BaseGeralPage({visible=true}:{visible?:boolean}) {
     let cancelled = false;
     setDetailData(null);
     setDetailError('');
-    if (!detail || !listSupported || !filtersSupported) return () => { cancelled = true; };
+    if (cardsOnly || !detail || !listSupported || !filtersSupported) return () => { cancelled = true; };
     const api = getApi();
     if (!api) { setDetailError('API indisponível.'); return () => { cancelled = true; }; }
     const params = new URLSearchParams(filterQuery);
@@ -305,7 +306,7 @@ export function BaseGeralPage({visible=true}:{visible?:boolean}) {
       if (!cancelled) setDetailError(cause instanceof Error ? cause.message : 'Falha ao carregar processos.');
     }).finally(() => { if (!cancelled) setDetailPending(false); });
     return () => { cancelled = true; };
-  }, [detail, detailPage, detailCategory, detailSearch, listSupported, filtersSupported, filterQuery, portfolio, revision]);
+  }, [cardsOnly, detail, detailPage, detailCategory, detailSearch, listSupported, filtersSupported, filterQuery, portfolio, revision]);
 
   const openDetail = (value: Category) => {
     setDetail(value); setDetailPage(1); setDetailData(null);
@@ -327,20 +328,37 @@ export function BaseGeralPage({visible=true}:{visible?:boolean}) {
     return () => { document.body.style.overflow = previous; window.removeEventListener('keydown', keydown); };
   }, [detail, revenueOpen]);
   const detailLabel = detail === 'injunction' ? 'Tutelas' : detail ? catalog.find(item => item.key === detail)?.label : '';
-
-  return <section className="base-geral-page" aria-label="Base Geral da carteira processual">
-    <div className="base-geral-filters">
-      <DateRangePicker label="Período da entrada" start={entryStart} end={entryEnd} onChange={(start,end)=>{setEntryStart(start);setEntryEnd(end)}}/>
+  return <section className="base-geral-page" aria-label={cardsOnly ? 'Cadastro no CPJ' : 'Base Geral da carteira processual'}>
+    <div className={cardsOnly ? "base-geral-filters base-geral-filters--pair" : "base-geral-filters"}>
+      <DateRangePicker label={cardsOnly ? "Entrada" : "Período da entrada"} start={entryStart} end={entryEnd} onChange={(start,end)=>{setEntryStart(start);setEntryEnd(end)}}/>
       <Select label="Situação" value={situation} onChange={setSituation} options={[
         {value:'',label:'Todas'}, {value:'active',label:'Em andamento'},
         {value:'closed',label:'Encerrados'}, {value:'unknown',label:'Não informada'},
       ]}/>
-      <Select label="UF" value={uf} onChange={setUf} options={fromValues(data?.filters.states || [])}/>
-      <Select label="Produto" value={product} onChange={setProduct} options={fromValues(data?.filters.products || [])}/>
-      <Select label="Encerramento" value={resolution} onChange={setResolution} options={fromValues(data?.filters.resolutions || [])}/>
+      {!cardsOnly && <>
+        <Select label="UF" value={uf} onChange={setUf} options={fromValues(data?.filters.states || [])}/>
+        <Select label="Produto" value={product} onChange={setProduct} options={fromValues(data?.filters.products || [])}/>
+        <Select label="Encerramento" value={resolution} onChange={setResolution} options={fromValues(data?.filters.resolutions || [])}/>
+      </>}
     </div>
-    {error && <DashboardRecovery hasSnapshot={Boolean(shown)} onRetry={() => void refresh(true)} retrying={pending}/>}
-    {billingError && portfolio === 'agibank_mba' && canViewBilling && <DashboardRecovery hasSnapshot={Boolean(currentBilling)} onRetry={() => void refreshBilling(true)} retrying={billingPending}/>}
+    {!cardsOnly && error && <DashboardRecovery hasSnapshot={Boolean(shown)} onRetry={() => void refresh(true)} retrying={pending}/>}
+    {!pending && shown?.summary?.total === 0 && <p className="base-geral-empty-state" role="status">Sem dados nesta seleção.</p>}
+    {!cardsOnly && billingError && portfolio === 'agibank_mba' && canViewBilling && <DashboardRecovery hasSnapshot={Boolean(currentBilling)} onRetry={() => void refreshBilling(true)} retrying={billingPending}/>}
+    {cardsOnly ? <CadastroCpjCards active={visible} filters={{entry_start: entryStart || undefined, entry_end: entryEnd || undefined, situation: situation || undefined}}>
+      {({cards,agingCards,products})=><>
+      <div className="base-geral-kpis cadastro-cards" aria-label="Situação dos cadastros no CPJ">
+        {cards}
+        {portfolio === 'agibank_mba' && canViewBilling && <button type="button"
+          className="base-geral-card mba-metric-card base-geral-revenue-card"
+          aria-label="Detalhar faturamento" disabled={estimatedRevenue === null} onClick={() => setRevenueOpen(true)}>
+          <span className="base-geral-card-top"><span>Faturamento</span><Wallet size={14} strokeWidth={1.7}/></span>
+          <strong>{billingPending && !currentBilling ? <MetricDots/> : money(estimatedRevenue)}</strong>
+        </button>}
+        {agingCards}
+      </div>
+      {products}
+      </>}
+    </CadastroCpjCards> : <>
     <div className={'base-geral-kpi-layout' + (portfolio === 'agibank_mba' && canViewBilling ? ' with-billing' : '')}>
     <div className={'base-geral-kpis base-geral-kpis-primary' + (portfolio === 'agibank_mba' && canViewBilling ? ' base-geral-kpis-with-billing' : '')}>
       {catalog.slice(0,3).map(({key,label,subtitle,icon:Icon}) => <button key={key} type="button" className="base-geral-card mba-metric-card"
@@ -412,6 +430,7 @@ export function BaseGeralPage({visible=true}:{visible?:boolean}) {
         </div>
       </section>
     </div>
+    </>}
     {revenueOpen && portfolio === 'agibank_mba' && canViewBilling && <div className="base-geral-overlay" role="presentation" onMouseDown={event => {
       if (event.target === event.currentTarget) setRevenueOpen(false);
     }}>

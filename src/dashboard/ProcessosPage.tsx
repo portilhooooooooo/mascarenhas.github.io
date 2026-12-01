@@ -207,34 +207,29 @@ function ProcessView({cnj, onBack}: {cnj: string; onBack: () => void}) {
           <div><dt>Última movimentação</dt><dd className="processos-last-movement"><time>{date(detail.process.last_movement_at)}</time>{detail.process.last_movement_title ? <span className="processos-last-movement-title">{detail.process.last_movement_title.toLocaleLowerCase("pt-BR") === "definitivo" ? "Arquivamento definitivo" : detail.process.last_movement_title}</span> : null}</dd></div>
         </dl>
         {detail.process.situation === 'Em andamento' && detail.process.last_movement_title?.toLocaleLowerCase('pt-BR') === 'definitivo'
-          ? <p className="processos-sources-differ" role="status">O cadastro indica “Em andamento”, mas o DataJud registra arquivamento definitivo. Confirme a situação no Benner/CPJ.</p>
+          ? <p className="processos-sources-differ" role="status">O cadastro indica “Em andamento”, mas há registro de arquivamento definitivo. Confirme a situação no Benner/CPJ.</p>
           : null}
         {notice ? <p className="processos-notice" role="status">{notice}</p> : null}
         <div className={'processos-workspace' + (!detail.permissions.tasks ? ' processos-workspace-single' : '')}>
           <section className="processos-history" aria-label="Histórico processual">
             <div className="processos-workspace-header">
-              <div><h2>Movimentações</h2><p>Andamentos relevantes do processo</p></div>
-
+              <h2>Movimentações</h2>
             </div>
             {eventError ? <div role="alert" className="processos-state">{eventError}<button type="button" onClick={() => setRevision(r=>r+1)}>Tentar novamente</button></div>
               : eventsLoading ? <div role="status" className="processos-state">Carregando movimentações…</div>
               : events ? <>
-                {['unavailable','partial'].includes(events.sources.datajud.state) ? <p className="processos-source-status" role="status">{events.sources.datajud.message || 'Histórico DataJud parcial.'}</p> : null}
+                {['unavailable','partial'].includes(events.sources.datajud.state) ? <p className="processos-source-status" role="status">Histórico judicial parcialmente disponível.</p> : null}
                 {events.rows.length ? <ol className="processos-timeline">{events.rows.map(e =>
                   <li key={e.id} data-event-kind={e.kind}>
-                    <div className="processos-event-date"><time dateTime={e.occurred_at}>{date(e.occurred_at)}</time>{e.degree ? <span>{e.degree}</span> : null}</div>
+                    <div className="processos-event-date"><time dateTime={e.occurred_at}>{date(e.occurred_at)}</time></div>
                     <h3>{eventTitle(e)}</h3>
-                    <p className="processos-event-meta">{e.source}{e.degree ? ' · ' + e.degree : ''}</p>
-                    <details><summary>Rastreabilidade</summary>
-                      <dl><div><dt>Fonte</dt><dd>{e.source}</dd></div>{e.code != null ? <div><dt>Código TPU</dt><dd>{e.code}</dd></div> : null}{e.raw_title && e.raw_title !== e.title ? <div><dt>Movimento original</dt><dd>{e.raw_title}</dd></div> : null}<div><dt>Capturado em</dt><dd>{date(e.captured_at)}</dd></div></dl>
-                    </details>
                   </li>
                 )}</ol> : <div className="processos-state">Nenhuma movimentação relevante identificada nas fontes disponíveis.</div>}
                 <Pagination page={eventPage} more={events.has_more} busy={eventsLoading} onChange={setEventPage}/>
               </> : null}
           </section>
           {detail.permissions.tasks ? <aside className="processos-tasks" aria-label="Tarefas do processo">
-            <div className="processos-workspace-header"><div><h2>Tarefas</h2><p>Atividades vinculadas a este CNJ</p></div></div>
+            <div className="processos-workspace-header"><h2>Tarefas</h2>{tasks && !tasksLoading && !taskError ? <span className="processos-count" aria-label={tasks.total + ' tarefa(s) vinculada(s)'}>{tasks.total}</span> : null}</div>
             {taskError ? <div role="alert" className="processos-state">{taskError}<button type="button" onClick={()=>setRevision(r=>r+1)}>Tentar novamente</button></div>
               : tasksLoading ? <div role="status" className="processos-state">Carregando tarefas…</div>
               : tasks ? <>
@@ -260,7 +255,7 @@ function ProcessView({cnj, onBack}: {cnj: string; onBack: () => void}) {
 export function ProcessosPage() {
   const [cnj, setCnj] = useState(selectedCnj);
   const [search, setSearch] = useState('');
-  const [filters, setFilters] = useState({q:'',situation:'',uf:'',movement:''});
+  const [filters, setFilters] = useState({q:''});
   const [page, setPage] = useState(1);
   const [data, setData] = useState<Paged<ProcessRecord> | null>(null);
   const [error, setError] = useState('');
@@ -287,20 +282,15 @@ export function ProcessosPage() {
   },[filters,page,cnj,authorized,revision]);
   if(!authorized) return <div className="processos-state" role="status">Processos indisponível para este acesso.</div>;
   if(cnj) return <ProcessView key={cnj} cnj={cnj} onBack={()=>win.MBA_NAVIGATE?.('processos')}/>;
-  const filter=(key: keyof typeof filters,value:string)=>{setPage(1);setFilters(f=>({...f,[key]:value}));};
   return <section className="processos-page">
-    <header className="processos-heading"><h1>Processos</h1></header>
+    <h1 className="mba-visually-hidden">Processos</h1>
     <form className="processos-filters" onSubmit={e=>{
       e.preventDefault();setPage(1);setFilters(f=>({...f,q:search.trim()}));
     }}>
-      <label className="processos-search">Número CNJ<input type="search" inputMode="numeric" maxLength={25} value={search} placeholder="Buscar por número do processo" onChange={e=>setSearch(e.target.value)}/></label>
-      <ProcessFilter label="Situação" className="processos-situation-filter" value={filters.situation} onChange={v=>filter('situation',v)} options={situationOptions}/>
-      <ProcessFilter label="UF" className="processos-uf-filter" value={filters.uf} onChange={v=>filter('uf',v)} options={[{value:'',label:'Todas'},...BRAZIL_STATES.map(s=>({value:s.uf,label:s.uf}))]}/>
-      <ProcessFilter label="Movimentações" className="processos-movement-filter" value={filters.movement} onChange={v=>filter('movement',v)} options={movementOptions}/>
+      <label className="processos-search"><input id="mba-processos-quick-search" type="search" aria-label="Buscar processo" inputMode="numeric" maxLength={25} value={search} placeholder="Buscar por número do processo" onChange={e=>setSearch(e.target.value)}/></label>
       <button className="primary-button" type="submit">Buscar</button>
-      <button type="button" className="processos-clear" onClick={()=>{setSearch('');setPage(1);setFilters({q:'',situation:'',uf:'',movement:''});}}>Limpar</button>
     </form>
-    {error ? <div role="alert" className="processos-state">{error === 'Filtros inválidos.' && filters.movement ? 'O servidor ainda não reconhece o filtro de movimentações. É necessário publicar a versão atualizada da API.' : error}<button type="button" onClick={()=>setRevision(r=>r+1)}>Tentar novamente</button></div>
+    {error ? <div role="alert" className="processos-state">{error}<button type="button" onClick={()=>setRevision(r=>r+1)}>Tentar novamente</button></div>
       : loading ? <div role="status" className="processos-state">Carregando processos…</div>
       : data?.rows.length ? <div className="processos-table-wrap"><table>
         <thead><tr><th>Processo</th><th>Situação</th><th>UF</th><th>Data da última movimentação</th></tr></thead>

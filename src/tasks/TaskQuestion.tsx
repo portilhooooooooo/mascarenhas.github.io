@@ -3,6 +3,8 @@ import {
   type FormHTMLAttributes, type ReactElement, type ReactNode,
 } from 'react';
 
+import type { TelemetryRecord, TelemetryMethod } from './taskTelemetry';
+
 type QaNavigationValue = { canSubmit: boolean };
 const QaNavigation = createContext<QaNavigationValue | null>(null);
 
@@ -10,14 +12,19 @@ export function TaskQuestion({ number, question, children }: { number: string; q
   return <section className="task-question"><h3><span className="task-question-number">{/^[0-9]+$/.test(number) ? number.padStart(2, '0') : number}</span><span>{question}</span></h3><div className="task-question-body">{children}</div></section>;
 }
 
-export function TaskActionBar({ busy, ready = true, onSkip, onSaveIntent, skipLabel = 'Pular esse prazo', submitLabel = 'Salvar e próximo', busyLabel = 'Salvando…' }: {
+export function TaskActionBar({ busy, ready = true, onSkip, onSaveIntent, skipLabel = 'Pular esse prazo', submitLabel = 'Salvar e próximo', busyLabel = 'Salvando…', showSubmit = true, onAdvance, advanceReady = false, onBack }: {
   busy: boolean; ready?: boolean; onSkip?: () => void; onSaveIntent?: () => void;
   skipLabel?: string; submitLabel?: string; busyLabel?: string;
+  showSubmit?: boolean; onAdvance?: () => void; advanceReady?: boolean; onBack?: () => void;
 }) {
   const qa = useContext(QaNavigation);
   return <footer className="task-renderer-footer">
-    {onSkip ? <button className="secondary-button" type="button" disabled={busy} onClick={onSkip}>{skipLabel}</button> : null}
-    <button className="primary-button" type="submit" onClick={onSaveIntent} disabled={busy || !ready || (qa !== null && !qa.canSubmit)}>{busy ? busyLabel : submitLabel}</button>
+    <div className="task-action-left">
+      {onBack ? <button className="secondary-button" type="button" disabled={busy} onClick={onBack}>Anterior</button> : null}
+      {onAdvance ? <button className="secondary-button task-next-button" type="button" disabled={busy || !advanceReady} onClick={onAdvance}>Próximo</button> : null}
+      {onSkip ? <button className="secondary-button task-skip-button" type="button" disabled={busy} onClick={onSkip}>{skipLabel}</button> : null}
+    </div>
+    {showSubmit && (qa === null || (qa.canSubmit && (ready || busy))) ? <button className="primary-button task-final-submit" type="submit" onClick={onSaveIntent} disabled={busy || !ready || (qa !== null && !qa.canSubmit)}>{busy ? busyLabel : submitLabel}</button> : null}
   </footer>;
 }
 
@@ -109,9 +116,10 @@ type TaskFormProps = FormHTMLAttributes<HTMLFormElement> & {
   stageStates?: Record<string, StageState>;
   onPhaseEntered?: (index: number, stage: string) => void;
   submitOnFinalEnter?: boolean;
+  onTelemetry?: TelemetryRecord;
 };
 
-function ProgressiveTaskForm({ children, draftKey = '', stages, stageStates, dynamicStages = false, onPhaseEntered, submitOnFinalEnter = false, ...props }: TaskFormProps) {
+function ProgressiveTaskForm({ children, draftKey = '', stages, stageStates, dynamicStages = false, onPhaseEntered, submitOnFinalEnter = false, onTelemetry, ...props }: TaskFormProps) {
   const nodes = flattenNodes(children);
   const questions = nodes.filter(child => isValidElement(child) && child.type === TaskQuestion);
   const actions = nodes.filter(child => isValidElement(child) && child.type === TaskActionBar);
@@ -122,6 +130,22 @@ function ProgressiveTaskForm({ children, draftKey = '', stages, stageStates, dyn
   const current = Math.min(activeIndex, Math.max(0, total - 1));
   const questionStages = questions.map(child => isValidElement(child) ? ((child.props as { stage?: string }).stage || '') : '');
   const activeStage = questionStages[current] || '';
+  const questionId = isValidElement(questions[current]) ? String((questions[current] as ReactElement).key || '') : '';
+  const methodRef = useRef<TelemetryMethod>('other');
+  const answeredRef = useRef(new Set<string>());
+  const viewedRef = useRef<string|null>(null);
+  useEffect(() => {
+    if(!onTelemetry || !questionId || viewedRef.current===questionId)return;
+    if(viewedRef.current)onTelemetry('question_left',viewedRef.current);
+    viewedRef.current=questionId;
+    onTelemetry('question_viewed',questionId);
+    const step=formRef.current?.querySelector<HTMLElement>('.qa-step:not([hidden])') || null;
+    if(hasCurrentAnswer(step))answeredRef.current.add(questionId);
+  },[onTelemetry,questionId]);
+  const nav=(type:'question_next'|'question_back'|'navigation_blocked', method:TelemetryMethod)=>{
+    if(questionId)onTelemetry?.(type,questionId,method);
+  };
+
   useEffect(() => {
     if (onPhaseEntered && activeStage) onPhaseEntered(current, activeStage);
   }, [onPhaseEntered, current, activeStage]);
@@ -144,12 +168,13 @@ function ProgressiveTaskForm({ children, draftKey = '', stages, stageStates, dyn
     if (steps.length) setActiveIndex(firstOpen < 0 ? steps.length - 1 : firstOpen);
   }, [draftKey]);
 
-  const previous = () => setActiveIndex(index => Math.max(0, index - 1));
+  const previous = () => {nav('question_back',methodRef.current);setActiveIndex(index => Math.max(0, index - 1));};
   // Navegação nunca grava ou conclui uma análise: apenas o botão de salvar faz submit.
   const next = () => {
     if (current >= total - 1) return;
     const step = formRef.current?.querySelector<HTMLElement>('.qa-step:not([hidden])') || null;
-    if (!hasCurrentAnswer(step)) return;
+    if (!hasCurrentAnswer(step)) {nav('navigation_blocked',methodRef.current);return;}
+    nav('question_next',methodRef.current);
     setActiveIndex(current + 1);
   };
 
@@ -171,14 +196,16 @@ function ProgressiveTaskForm({ children, draftKey = '', stages, stageStates, dyn
         if (event.key === 'Enter' && target instanceof HTMLInputElement) {
           event.preventDefault();
           if (!event.ctrlKey && hasCurrentAnswer(form.querySelector<HTMLElement>('.qa-step:not([hidden])'))) {
-            if (current < total - 1) setActiveIndex(current + 1);
+            if (current < total - 1) {nav('question_next','keyboard');setActiveIndex(current + 1);}
             else saveAtFinalStep();
           }
         }
         return;
       }
       if (event.ctrlKey) return;
-      if (target instanceof HTMLElement && target.closest('[role="dialog"]')) return;
+      const dialog=target instanceof HTMLElement?target.closest('[role="dialog"]'):null;
+      const closingCard=form.classList.contains('closing-v8')&&form.closest('.task-card-shell');
+      if (dialog&&dialog!==closingCard) return;
       // Após escolher um processo na fila, o foco continua no botão da fila;
       // atalhos numéricos devem funcionar ali sem exigir novo clique no formulário.
       const workspace = form.closest('.task-station');
@@ -192,39 +219,58 @@ function ProgressiveTaskForm({ children, draftKey = '', stages, stageStates, dyn
           return;
         }
         // Outros botões focados mantêm seu comportamento nativo.
-        if (button) return;
+        if (button && !(closingCard && current < total - 1 && form.contains(button))) return;
       }
       if (event.key === 'Backspace') {
         event.preventDefault();
+        if(current>0)nav('question_back','keyboard');
         setActiveIndex(index => Math.max(0, index - 1));
         return;
       }
       if (event.key === 'Enter') {
         event.preventDefault(); // Nunca envia o formulário implicitamente.
         const step = form.querySelector<HTMLElement>('.qa-step:not([hidden])');
-        if (!hasCurrentAnswer(step)) return;
-        if (current < total - 1) setActiveIndex(current + 1);
+        if (!hasCurrentAnswer(step)) {nav('navigation_blocked','keyboard');return;}
+        if (current < total - 1) {nav('question_next','keyboard');setActiveIndex(current + 1);}
         else saveAtFinalStep();
         return;
       }
       if (/^[1-9]$/.test(event.key)) {
-        const options = form.querySelectorAll<HTMLInputElement>('.qa-step:not([hidden]) .task-option-card input[type="radio"]');
+        const options = form.querySelectorAll<HTMLInputElement>(form.classList.contains('closing-v8')?'.qa-step:not([hidden]) .task-option-card input[type="radio"], .qa-step:not([hidden]) .task-option-card input[type="checkbox"]':'.qa-step:not([hidden]) .task-option-card input[type="radio"]');
         const selected = options[Number(event.key) - 1];
         if (selected && !selected.disabled) {
           event.preventDefault();
+          methodRef.current='keyboard';
           selected.click(); // Dispara exatamente o mesmo onChange do clique do analista.
         }
       }
     };
     window.addEventListener('keydown', handle);
     return () => window.removeEventListener('keydown', handle);
-  }, [current, total, submitOnFinalEnter]);
+  }, [current, total, submitOnFinalEnter, onTelemetry, questionId]);
 
   let questionIndex = -1;
+  const closingLayout=props.className?.split(' ').includes('closing-v8')===true;
   const navigation: QaNavigationValue = {
     canSubmit: total > 0 && current === total - 1,
   };
-  return <form {...props} ref={formRef} data-qa-progressive="true" data-qa-last={navigation.canSubmit ? 'true' : 'false'} data-qa-index={current}>
+  return <form {...props} ref={formRef} data-qa-progressive="true" data-qa-last={navigation.canSubmit ? 'true' : 'false'} data-qa-index={current}
+    onPointerDownCapture={event=>{methodRef.current=event.pointerType==='touch'?'touch':event.pointerType==='mouse'?'mouse':'other';props.onPointerDownCapture?.(event);}}
+    onKeyDownCapture={event=>{methodRef.current='keyboard';props.onKeyDownCapture?.(event);}}
+    onClickCapture={event=>{
+      const target=event.target;
+      if(questionId&&target instanceof HTMLInputElement&&['radio','checkbox'].includes(target.type)&&target.closest('.qa-step:not([hidden])'))onTelemetry?.('answer_clicked',questionId,methodRef.current);
+      props.onClickCapture?.(event);
+    }}
+    onChangeCapture={event=>{
+      const target=event.target;
+      if(questionId&&target instanceof HTMLInputElement&&['radio','checkbox','date'].includes(target.type)&&target.closest('.qa-step:not([hidden])')){
+        onTelemetry?.(answeredRef.current.has(questionId)?'answer_changed':'answer_selected',questionId,methodRef.current);
+        answeredRef.current.add(questionId);
+        if(questionId==='computed_conclusion')onTelemetry?.('classification_reviewed',questionId,methodRef.current);
+      }
+      props.onChangeCapture?.(event);
+    }}>
     <div className="qa-progress-header">
       <div className="qa-progress-title">
         <strong>{activeStage || 'Pergunta'} · {String(current + 1).padStart(2, '0')} de {String(total).padStart(2, '0')}</strong>
@@ -258,19 +304,19 @@ function ProgressiveTaskForm({ children, draftKey = '', stages, stageStates, dyn
         })}
       </div>
     </QaNavigation.Provider>
-    <div className="qa-footer">
+    <div className={closingLayout?"qa-footer closing-v8-footer":"qa-footer"}>
       <nav className="qa-keyboard-nav" aria-label="Navegação da análise">
-        <button type="button" onClick={previous} disabled={current === 0}>← Anterior <kbd>Backspace</kbd></button>
+        <button type="button" onClick={previous} disabled={current === 0}>{closingLayout?"Voltar":"← Anterior"} <kbd>Backspace</kbd></button>
         <span><kbd>1–9</kbd> Responder · <kbd>Enter</kbd> {navigation.canSubmit ? (submitOnFinalEnter ? 'Salvar análise' : 'Não conclui a análise') : 'Avançar'}</span>
-        {current < total - 1 ? <button type="button" className="qa-next-button" onClick={next}>Próximo →</button> : null}
+        {current < total - 1 ? <button type="button" className="qa-next-button" onClick={next}>Próximo</button> : null}
       </nav>
       <QaNavigation.Provider value={navigation}>{actions}</QaNavigation.Provider>
     </div>
   </form>;
 }
 
-export function TaskForm({ children, progressive = false, draftKey, stages, stageStates, dynamicStages, onPhaseEntered, ...props }: TaskFormProps) {
-  if (progressive) return <ProgressiveTaskForm {...props} draftKey={draftKey} stages={stages} stageStates={stageStates} dynamicStages={dynamicStages} onPhaseEntered={onPhaseEntered}>{children}</ProgressiveTaskForm>;
+export function TaskForm({ children, progressive = false, draftKey, stages, stageStates, dynamicStages, onPhaseEntered, onTelemetry, ...props }: TaskFormProps) {
+  if (progressive) return <ProgressiveTaskForm {...props} draftKey={draftKey} stages={stages} stageStates={stageStates} dynamicStages={dynamicStages} onPhaseEntered={onPhaseEntered} onTelemetry={onTelemetry}>{children}</ProgressiveTaskForm>;
   const items = Children.toArray(children);
   const actions = items.filter(child => isValidElement(child) && child.type === TaskActionBar);
   const content = items.filter(child => !isValidElement(child) || child.type !== TaskActionBar);

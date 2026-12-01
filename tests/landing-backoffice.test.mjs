@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const read = path => readFileSync(new URL('../'+path,import.meta.url),'utf8');
+const login=read('src/login/main.tsx'), css=read('src/login/login.css');
+assert.match(login,/Explore como estamos trabalhando/);
+assert.match(login,/Continuar com a Microsoft/);
+assert.match(login,/id="login-display-email"/);
+assert.match(login,/MBA_AUTH\?\.startMicrosoftLogin/);
+assert.match(login,/mba:auth-state/);
+assert.match(login,/favicon-white\.svg/);
+assert.match(login,/mascarenhas-login\.mp4/);
+assert.match(css,/--login-accent:#bb7d5b/);
+assert.match(css,/\.react-login-main/);
+assert.doesNotMatch(login,/bo-login-masthead/);
+console.log('PASS: production login restored, Microsoft SSO retained');
