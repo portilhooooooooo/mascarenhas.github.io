@@ -71,7 +71,8 @@ export function ClosingTaskV8({draftKey,busy,error,onSubmit,onSkip,onPreview,onT
   const appealOutcome=officialChange?String(appealChoice).replace('_official_change',''):appealChoice;
   const noChangeAppeal=val('had_appeal')===true&&!officialChange&&(appealOutcome==='denied'||appealOutcome==='not_heard');
   const effect=noChangeAppeal?'maintained':val('appeal_effect');
-  const scopes=val('reform_scope');
+  const fullExtinctionReform=val('had_appeal')===true&&effect==='reformed'&&val('sentence_outcome')==='extinguished_without_merits';
+  const scopes=fullExtinctionReform?['merits']:val('reform_scope');
   const ancillary=['award_amount','restitution_mode','attorney_fees','legal_costs','legal_aid','interest_and_adjustment'];
   const accessoryOnly=effect==='reformed'&&Array.isArray(scopes)&&scopes.length>0&&scopes.every(x=>ancillary.includes(x));
   const askMerit=val('had_appeal')===true&&effect==='reformed'&&Array.isArray(scopes)&&scopes.includes('merits');
@@ -83,7 +84,7 @@ export function ClosingTaskV8({draftKey,busy,error,onSubmit,onSkip,onPreview,onT
   if(val('had_appeal')===true){
     required.push('appellant','appeal_outcome');
     if(!noChangeAppeal)required.push('appeal_effect');
-    if(effect==='reformed')required.push('reform_scope');
+    if(effect==='reformed'&&!fullExtinctionReform)required.push('reform_scope');
     if(askMerit)required.push('merits_outcome');
   }
   const adverse=finalMerit==='upheld'||finalMerit==='partial';
@@ -102,6 +103,7 @@ export function ClosingTaskV8({draftKey,busy,error,onSubmit,onSkip,onPreview,onT
     result.appeal_effect=effect;
     if(result.had_appeal!==true){result.appeal_outcome=null;result.appeal_effect=null;}
     if(result.appeal_effect!=='reformed')result.reform_scope=null;
+    else if(fullExtinctionReform)result.reform_scope=['merits'];
     result.legal_costs=null;
     result.attorney_fees=null;result.fees_status=null;
     result.payment_required=null;result.payment_status=null;result.payment_receipt=null;result.payment_nature=null;result.obligation_satisfied=null;
@@ -145,7 +147,7 @@ export function ClosingTaskV8({draftKey,busy,error,onSubmit,onSkip,onPreview,onT
     {val('had_appeal')===true&&choice('Acórdão','appellant','Quem interpôs o recurso?',[['bank','Banco'],['claimant','Parte autora'],['other','Outro']])}
     {val('had_appeal')===true&&choice('Acórdão','appeal_outcome','Qual foi o resultado do recurso?',[['granted','Provido'],['partial','Parcialmente provido'],['denied','Desprovido'],['not_heard','Não conhecido'],['denied_official_change','Desprovido, com alteração expressa de ofício'],['not_heard_official_change','Não conhecido, com alteração expressa de ofício']])}
     {val('had_appeal')===true&&selected('appeal_outcome')&&!noChangeAppeal&&choice('Acórdão','appeal_effect','Qual foi o efeito do acórdão sobre a sentença?',[['maintained','Mantida'],['reformed','Reformada'],['annulled','Anulada']])}
-    {val('had_appeal')===true&&effect==='reformed'&&multi('Acórdão','reform_scope','Quais pontos foram reformados?',[['merits','Mérito'],['material_damages','DMT'],['moral_damages','DMO'],['specific_performance','OBF'],['award_amount','Valor'],['restitution_mode','Restituição'],['attorney_fees','Honorários'],['legal_costs','Custas'],['legal_aid','Justiça gratuita'],['interest_and_adjustment','Juros e correção'],['procedural','Processual']])}
+    {val('had_appeal')===true&&effect==='reformed'&&!fullExtinctionReform&&multi('Acórdão','reform_scope','Quais pontos foram reformados?',[['merits','Mérito'],['material_damages','DMT'],['moral_damages','DMO'],['specific_performance','OBF'],['award_amount','Valor'],['restitution_mode','Restituição'],['attorney_fees','Honorários'],['legal_costs','Custas'],['legal_aid','Justiça gratuita'],['interest_and_adjustment','Juros e correção'],['procedural','Processual']])}
     {askMerit&&choice('Acórdão','merits_outcome','Qual foi o novo resultado do mérito após a reforma?',merit)}
     {adverse&&yes('Condenações e custas','dmt','Há condenação vigente em danos materiais (DMT)?')}
     {adverse&&yes('Condenações e custas','dmo','Há condenação vigente em danos morais (DMO)?')}
