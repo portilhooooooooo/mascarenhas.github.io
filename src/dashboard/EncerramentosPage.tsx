@@ -3,7 +3,6 @@ import { runtimeQueries, runtimeScope } from '../tasks/runtimeQueries';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { CheckCircle2, ChevronLeft, ChevronRight, ClipboardList, Download, Search, Send, Target, UsersRound, Wallet, X } from 'lucide-react';
 import { getClosingCases, sendClosingsToBenner, type ClosingCase, type ClosingStatus, type ClosingValidatedFilter } from './operacaoEncerramentosService';
-import { regularAgingGoals, regularAgingRanking, regularAgingSummary } from './closingAgingGoals';
 import { SelectMenu } from './SelectMenu';
 import './encerramentos.css';
 import {DateRangePicker} from './DateRangePicker';
@@ -18,11 +17,12 @@ type Analista = { id: string; nome: string; analisados: number };
 type Uf = { uf: string; vitorias: number; derrotas: number; tkm?: Numero; amostra?: number };
 type Comarca = { comarca: string; uf: string; derrotas: number };
 type Matriz = { tipo: string; faixa: string; quantidade: number };
-type Indicadores = { consultados: number; encontrados: number; analisados: number; ticket_medio: Numero; ticket_amostra: number; aging_medio: Numero };
+type Indicadores = { consultados: number; encontrados: number; analisados: number; ticket_medio: Numero; ticket_amostra: number | null; aging_medio: Numero };
 type Dados = {
   carteira: string;
   tipo: string | null;
   _dashboard_stale?: boolean;
+  _dashboard_source_status?: { benner_confirmations?: string; financial_metrics?: string; loss_reason?: string };
   escritorio_andamentos?: number | null;
   indicadores: Indicadores;
   analises_humanas?: { total: number; aptos: number; inaptos: number; revisao: number; outros: number; fonte: string };
@@ -57,6 +57,8 @@ type MonthlyAging = {
   periodo:string; unidade:'cnjs_unicos'; total_elegivel:number; total_com_faixa:number; sem_tag:number;
   aging:AgingRow[];
   classificacoes?: ClosingClassification;
+  meta_mensal?: {base:number;target:number;source_date:string;missing_cnj:number;rate:number;state:string}|null;
+  encerrados_confirmados?: number|null;
   origens:{validacoes_do_mes:number;historico_adicional:number;do_mes_adicionais:number;herdados_adicionais:number;
     sobreposicoes_deduplicadas:number;movimentos_excluidos_por_tipo:number};
 };
@@ -73,7 +75,7 @@ type MonthlyBennerPosition = {
   total_em_acompanhamento:number; total_sem_baixa:number; total_com_baixa_no_mes_vigente:number;
 };
 
-async function loadClosingAnalyses(inicio:string,fim:string,tipo:Tipo,limit=20,offset=0,q='',concordancia:'todos'|'sim'|'nao'|'nao_avaliados'='todos',signal?:AbortSignal,escritorio=''):Promise<AnalysisResult> {
+async function loadClosingAnalyses(inicio:string,fim:string,tipo:Tipo,limit=20,offset=0,q='',concordancia:'todos'|'sim'|'nao'|'nao_avaliados'='todos',signal?:AbortSignal,escritorio='',eligibleOnly=false):Promise<AnalysisResult> {
   const api=(window as Window & {MBA_AUTOMATION_API?:BackofficeApi}).MBA_AUTOMATION_API;
   if(!api)throw new Error('API indisponível.');
   const params=new URLSearchParams({tipo,limit:String(limit),offset:String(offset)});
@@ -81,6 +83,7 @@ async function loadClosingAnalyses(inicio:string,fim:string,tipo:Tipo,limit=20,o
   if(fim)params.set('fim',fim);
   if(q)params.set('q',q);
   if(concordancia!=='todos')params.set('concordancia',concordancia);
+  if(eligibleOnly)params.set('aptidoes','true');
   if(escritorio)params.set('escritorio',escritorio);
   return api.request('/api/operacao/encerramentos/analises?'+params,{signal});
 }
@@ -173,15 +176,15 @@ function ClosingDetailsDialog({kind,onClose,inicio,fim,tipo,tipoRecorte,escritor
   const [error,setError] = useState('');
   const listStatus: ClosingStatus | null =
     kind==='aptidoes'?'APTOS':kind==='motivo'?'DERROTA':null;
-  const hasDetails = kind==='analisados' || kind==='acuracia' || (!escritorio && Boolean(listStatus));
+  const hasDetails = kind==='analisados' || kind==='acuracia' || kind==='aptidoes';
   const pageSize=20;
   useEffect(()=>{
     if(!hasDetails)return;
     let active=true;
     setBusy(true);setError('');
     const request: Promise<{rows:ClosingCase[];total:number}> =
-      (kind==='analisados'||kind==='acuracia')
-      ? loadClosingAnalyses(inicio,fim,tipo,pageSize,(page-1)*pageSize,search,kind==='acuracia'?concordancia:'todos',undefined,escritorio).then(data=>({
+      (kind==='analisados'||kind==='acuracia'||kind==='aptidoes')
+      ? loadClosingAnalyses(inicio,fim,tipoRecorte||tipo,pageSize,(page-1)*pageSize,search,kind==='acuracia'?concordancia:'todos',undefined,escritorio,kind==='aptidoes').then(data=>({
         total:data.total,
         rows:data.rows.map(row=>({
           portfolio_id:'',cnj:row.cnj,analista_id:row.analista,
@@ -232,11 +235,11 @@ function ClosingDetailsDialog({kind,onClose,inicio,fim,tipo,tipoRecorte,escritor
           </button>
         </div>
         <p className="closing-dialog-source">{kind==='acuracia'?'Classificação original × resultado jurídico validado. Revisões e categorias não comparáveis não entram no percentual.':
-          kind==='analisados' ? 'Análises humanas do período selecionado' : 'Relação da fila operacional · os totais podem diferir dos indicadores do período.'}</p>
+          kind==='analisados' ? 'Análises humanas do período selecionado' : 'Aptidões deduplicadas do período selecionado.'}</p>
         {error && <p className="closing-error" role="alert">{error}</p>}
         <div className="closing-dialog-table-wrap">
           <table className="closing-dialog-table">
-            <thead><tr><th>CNJ</th><th>{kind==='acuracia'?'Classificador':'Pasta'}</th>{kind==='acuracia'&&<th>Validado</th>}<th>{kind==='acuracia'?'Comparação':'Classificação'}</th><th>Analista</th><th>{kind==='analisados'||kind==='acuracia'?'Analisado em':'Benner'}</th></tr></thead>
+            <thead><tr><th>CNJ</th><th>{kind==='acuracia'?'Classificador':'Pasta'}</th>{kind==='acuracia'&&<th>Validado</th>}<th>{kind==='acuracia'?'Comparação':'Classificação'}</th><th>Analista</th><th>{kind==='analisados'||kind==='acuracia'||kind==='aptidoes'?'Analisado em':'Benner'}</th></tr></thead>
             <tbody>{items.map(row=><tr key={row.cnj}>
               <td><strong>{closingCnj(row.cnj)}</strong></td>
               <td>{kind==='acuracia'?(row as ClosingCase & {classificador_originario?:string|null}).classificador_originario||'—':row.pasta||'—'}</td>
@@ -247,7 +250,7 @@ function ClosingDetailsDialog({kind,onClose,inicio,fim,tipo,tipoRecorte,escritor
               <td>{kind==='acuracia'?((row as ClosingCase & {concorda_originario?:boolean|null}).concorda_originario===true?'Corresponde':
                 (row as ClosingCase & {concorda_originario?:boolean|null}).concorda_originario===false?'Diverge':'Não comparável'):row.tipo_validado||'—'}</td>
               <td>{row.analista_id || '—'}</td>
-              <td>{kind==='analisados'||kind==='acuracia'?(row.analisado_em ? new Date(row.analisado_em).toLocaleDateString('pt-BR') : '—') : (row.status_envio || '—')}</td>
+              <td>{kind==='analisados'||kind==='acuracia'||kind==='aptidoes'?(row.analisado_em ? new Date(row.analisado_em).toLocaleDateString('pt-BR') : '—') : (row.status_envio || '—')}</td>
             </tr>)}</tbody>
           </table>
           {!busy&&!items.length&&!error&&<div className="closing-dialog-empty">Nenhum registro encontrado.</div>}
@@ -273,9 +276,9 @@ function Metrics({ dados, agingMensal, analises, posicaoBenner, motivosPendentes
   const aptos=dados?.etapas?.total;
   const accuracy=analises?.acuracia_originaria;
   const accuracyReady=accuracy?.metodologia==='classificacao_validada_v2';
-  const goals=agingMensal && dados?.carteira==='Agibank Regular'
-    ? regularAgingSummary(regularAgingGoals(agingMensal.aging,agingMensal.total_elegivel)):null;
-  const goalPercent=goals && goals.meta > 0 ? Math.max(0,Math.min(100,goals.atual / goals.meta * 100)) : null;
+  const target=agingMensal?.meta_mensal?.target ?? null;
+  const confirmed=agingMensal?.encerrados_confirmados ?? null;
+  const goalPercent=target && confirmed!==null ? Math.max(0,Math.min(100,confirmed / target * 100)) : null;
   const [ticketDetailsOpen, setTicketDetailsOpen] = useState(false);
   const historicalTicket = dados?.indicadores?.ticket_medio;
   const historicalSample = dados?.indicadores?.ticket_amostra ?? 0;
@@ -285,15 +288,15 @@ function Metrics({ dados, agingMensal, analises, posicaoBenner, motivosPendentes
     {key:'acuracia',icon:Target,value:accuracyReady && accuracy?.percentual!=null ? percent(accuracy.percentual):'—'},
     {key:'aptidoes',icon:CheckCircle2,value:aptos == null ? '—':num(aptos)},
     {key:'benner',icon:Send,value:escritorio?(dados?.escritorio_andamentos == null?'—':num(dados.escritorio_andamentos)):(posicaoBenner ? num(posicaoBenner.total_em_acompanhamento):'—')},
-    {key:'meta',icon:Target,value:goalPercent!==null?percent(goalPercent):'—'},
+    {key:'meta',icon:Target,value:goalPercent!==null?percent(goalPercent):target!==null?num(target):'—'},
     {key:'motivo',icon:ClipboardList,value:motivosPendentes == null ? '—':num(motivosPendentes)},
   ];
   return <section className="closing-kpis closing-kpis-main" aria-label="Indicadores operacionais">
     {cards.map(card=>card.key==='meta'
       ? <button className="closing-kpi closing-kpi-button closing-goal-kpi" type="button" key={card.key}
           onClick={()=>document.getElementById('closing-aging-target')?.scrollIntoView({behavior:'smooth',block:'center'})}
-          aria-label={'Meta: '+card.value+'. Ver metas por aging'}>
-          <span className="closing-goal-kpi-title">Meta</span>
+          aria-label={'Meta: '+card.value+'. Ver meta mensal e distribuição por aging'}>
+          <span className="closing-goal-kpi-title">Meta mensal (5%)</span>
           <svg viewBox="0 0 104 57" className="closing-gauge" aria-hidden="true">
             <path d="M 9 49 A 43 43 0 0 1 95 49" stroke="var(--closing-gauge-track)" strokeWidth="9" strokeLinecap="round" fill="none"/>
             <path d="M 9 49 A 43 43 0 0 1 95 49" stroke="var(--closing-gauge-fill)" strokeWidth="9" strokeLinecap="round" fill="none"
@@ -302,14 +305,14 @@ function Metrics({ dados, agingMensal, analises, posicaoBenner, motivosPendentes
           <strong className="closing-gauge-value">{loading && card.value==='—'?<MetricDots/>:card.value}</strong>
         </button>
       : <button className="closing-kpi closing-kpi-button mba-metric-card" type="button"
-          key={card.key} disabled={(card.key==='acuracia'&&!accuracyReady)||(!!escritorio&&['benner','aptidoes','motivo'].includes(card.key))}
+          key={card.key} disabled={(card.key==='acuracia'&&!accuracyReady)||['benner','motivo'].includes(card.key)}
           onClick={()=>onOpen(card.key)}
           title={escritorio && card.key==='benner'?'Quantidade de andamentos históricos para o escritório e período selecionados. Fila não disponível neste recorte.':
             card.key==='acuracia'&&!accuracyReady?'Acurácia indisponível até o backend publicar a metodologia V2.':
             card.key==='acuracia'?'Acertos do classificador entre '+num(accuracy?.avaliados??0)+' análises com resultado jurídico comparável; '+num(accuracy?.nao_avaliados??0)+' sem comparação válida.':
-            card.key==='motivo'?'Derrotas aptas com motivo não cadastrado':
-            card.key==='benner' ? 'Andamentos em acompanhamento: enviados no mês + saldo sem baixa anterior, incluindo lançamentos externos reconciliados.' :
-            card.key==='aptidoes' ? 'Validações auditadas na plataforma. A meta de aging também considera registros Benner reconciliados e o saldo anterior sem baixa.' : undefined}
+            card.key==='motivo'?'Andamentos de derrota confirmados sem motivo cadastrado. Fluxo ainda não iniciado.':
+            card.key==='benner' ? 'Lançamentos de aptidão ainda não iniciados.' :
+            card.key==='aptidoes' ? 'Aptidões consolidadas, sem duplicidade de CNJ; não representam baixas efetivas.' : undefined}
           aria-label={CARD_LABELS[card.key]+': '+card.value+'. Ver relação'}>
           <div className="closing-kpi-top"><span>{CARD_LABELS[card.key]}</span><card.icon size={15} strokeWidth={1.7}/></div>
           <strong>{loading && card.value==='—'?<MetricDots/>:card.value}</strong>
@@ -324,8 +327,8 @@ function Metrics({ dados, agingMensal, analises, posicaoBenner, motivosPendentes
       <section className="closing-ticket-dialog" role="dialog" aria-modal="true" aria-label="Ticket médio esperado">
         <header><h2>Ticket médio esperado</h2><button type="button" onClick={()=>setTicketDetailsOpen(false)} aria-label="Fechar detalhes"><X size={18}/></button></header>
         <strong>{expectedTicket === null ? '—' : currency(expectedTicket)}</strong>
-        <p>Estimativa baseada na média dos valores pagos registrados nos encerramentos com informação financeira, conforme os filtros selecionados.</p>
-        <span>Amostra: {num(historicalSample)} registros com valor pago.</span>
+        <p>Média dos valores pagos em derrotas e acordos. Indicador postergado até o início dos lançamentos.</p>
+        <span>Amostra: {dados?.indicadores?.ticket_amostra == null ? 'indisponível' : num(historicalSample)+' registros com valor pago'}.</span>
         <small>Não representa faturamento, antecipação de parcelas ou valor garantido de recebimento.</small>
       </section>
     </div>}
@@ -554,45 +557,33 @@ function AgingPanel({ dados, agingMensal }: {
   dados: Dados | null; agingMensal:MonthlyAging|null;
 }) {
   const regular = dados?.carteira === 'Agibank Regular';
-  const counts=regular ? agingMensal?.aging || [] : dados?.etapas?.aging || [];
-  const total=regular ? valueOrZero(agingMensal?.total_elegivel) : valueOrZero(dados?.etapas?.total);
-  const available=regular ? Boolean(agingMensal) : Boolean(dados?.etapas);
-  const goals=regular?regularAgingGoals(counts,total):[];
-  const summary=regularAgingSummary(goals);
-  const ranking=regular?regularAgingRanking(goals):null;
-  const enterBands=['0–3 meses','4–10 meses','>10 meses'];
-  const rows=regular?goals.map(goal=>({label:goal.label,atual:goal.atual,
-    meta:goal.meta,gap:goal.gap,achieved:goal.atingidoPercent})):
-    enterBands.map(faixa=>{
-      const atual=valueOrZero(counts.find(row=>row.faixa===faixa)?.quantidade);
-      return {label:faixa,atual,meta:0,gap:0,achieved:total?atual/total*100:0};
-    });
-  const achievement=summary.meta>0?summary.atual/summary.meta*100:0;
-  return <section id="closing-aging-target" className="closing-surface closing-aging" aria-label="Meta de aging">
+  const counts=regular ? agingMensal?.aging || dados?.etapas?.aging || [] : dados?.etapas?.aging || [];
+  const total=regular ? valueOrZero(agingMensal?.total_elegivel ?? dados?.etapas?.total) : valueOrZero(dados?.etapas?.total);
+  const available=Boolean(agingMensal || dados?.etapas);
+  const target=agingMensal?.meta_mensal;
+  const confirmed=agingMensal?.encerrados_confirmados ?? null;
+  const bands=regular?['0–12 meses','12–24 meses','>24 meses','Sem tag / não reconhecida']:['0–3 meses','4–10 meses','>10 meses','Sem tag / não reconhecida'];
+  const rows=bands.map(faixa=>{
+    const atual=valueOrZero(counts.find(row=>row.faixa===faixa)?.quantidade);
+    return {label:faixa,atual,achieved:total?atual/total*100:0};
+  });
+  return <section id="closing-aging-target" className="closing-surface closing-aging" aria-label="Meta mensal e distribuição por aging">
     <header className="closing-card-head closing-goal-head">
-      <h2>{regular?'Meta de aging':'Distribuição por aging'}{regular && agingMensal && <small className="closing-aging-month"> · {agingMensal.periodo.slice(5,7)}/{agingMensal.periodo.slice(0,4)}</small>}</h2>
-      {regular && available && <div className="closing-goal-summary" aria-label="Cumprimento da meta">
-        <strong>{num(summary.atual)} <span>/ {num(summary.meta)}</span></strong>
-        <b>{percent(achievement)}</b>
-        <span className="closing-goal-gap">Faltam {num(summary.gap)}</span>
+      <h2>Distribuição por aging{regular && agingMensal && <small className="closing-aging-month"> · {agingMensal.periodo.slice(5,7)}/{agingMensal.periodo.slice(0,4)}</small>}</h2>
+      {regular && target && <div className="closing-goal-summary" aria-label="Meta mensal de cinco por cento">
+        <strong>{num(target.target)} <span>meta mensal</span></strong>
+        <span className="closing-goal-gap">{confirmed===null?'Baixas não aferidas':num(confirmed)+' baixas'}</span>
       </div>}
     </header>
-    {!available?<p className="closing-nodata">{regular?'Meta mensal consolidada temporariamente indisponível.':'Dados indisponíveis.'}</p>:
+    {!available?<p className="closing-nodata">Dados de aging indisponíveis.</p>:
       <div className="closing-aging-cards">{rows.map(row=><article className="closing-aging-card" key={row.label}>
         <div className="closing-aging-card-title"><strong>{row.label}</strong><b>{percent(row.achieved)}</b></div>
-        <div className="closing-aging-card-value"><strong>{num(row.atual)}</strong>
-          {regular&&<span>/ {num(row.meta)}</span>}</div>
+        <div className="closing-aging-card-value"><strong>{num(row.atual)}</strong></div>
         <div className="closing-rail closing-progress"><i style={{width:Math.max(0,Math.min(100,row.achieved))+'%'}}/></div>
-        {regular&&<span className={'closing-aging-card-gap'+(row.gap===0?' is-complete':'')}>
-          {row.gap===0?'Faixa atingida':'Faltam '+num(row.gap)}
-        </span>}
       </article>)}</div>}
     {regular && agingMensal && <div className="closing-goal-footer">
-      <span className="closing-goal-context"
-        title={num(agingMensal.origens.validacoes_do_mes)+' validados; '+num(agingMensal.origens.herdados_adicionais)+' herdados; '+num(agingMensal.origens.do_mes_adicionais)+' outros registros do mês; '+num(agingMensal.origens.sobreposicoes_deduplicadas)+' sobreposições deduplicadas.'}>
-        {num(agingMensal.total_elegivel)} encerramentos únicos no mês · {num(agingMensal.sem_tag)} sem faixa de aging
-      </span>
-      {ranking&&<strong>{ranking.faixasAtingidas} de {ranking.totalFaixas} faixas atingidas</strong>}
+      <span className="closing-goal-context">{num(agingMensal.total_elegivel)} aptidões únicas no mês · {num(agingMensal.sem_tag)} sem faixa de aging</span>
+      {target && <span>5% de {num(target.base)} CNJs ativos · base de {target.source_date.split('-').reverse().join('/')} · {target.state==='partial'?'provisória':'confirmada'}</span>}
     </div>}
   </section>;
 }
@@ -649,8 +640,8 @@ function CompositionPanel({ dados, carteira, agingMensal, isNubank, onOpenTipo }
     {carteira==='Agibank Regular'&&<div className="closing-source-context">
       <span>{consolidated ? 'Consolidado mensal · independe dos filtros acima' : 'Visão parcial · conciliação indisponível'}</span>
       <details className="mba-help-disclosure"><summary>Critérios</summary><p>{consolidated
-        ? 'Mês vigente: '+agingMensal!.periodo+' · '+num(agingMensal!.origens.validacoes_do_mes)+' validados + '+num(agingMensal!.origens.historico_adicional)+' adicionais do Benner, com CNJ deduplicado. Este consolidado mensal independe dos filtros de período e tipo acima.'
-        : 'Visão parcial: somente validações da plataforma. A reconciliação mensal com o Benner não está disponível.'}</p></details>
+        ? 'Mês vigente: '+agingMensal!.periodo+' · '+num(agingMensal!.origens.validacoes_do_mes)+' aptidões consolidadas por CNJ. Não representam baixas efetivas. Este consolidado independe dos filtros de período e tipo acima.'
+        : 'Aptidões da plataforma; lançamentos Benner ainda não iniciados.'}</p></details>
     </div>}
   </section>;
 }
@@ -856,7 +847,7 @@ export function EncerramentosPage({visible=true}:{visible?:boolean}) {
     await Promise.allSettled([
       run('resumo',signal=>loadDashboard(carteira,tipo,inicio,fim,analista,etapa,signal,escritorio),painel=>{setDados(painel);setLoadedKey(filterKey);}),
       run('analises',signal=>loadClosingAnalyses(inicio,fim,tipo,20,0,'','todos',signal,escritorio),setAnalises),
-      ...(!escritorio ? [run('benner',loadMonthlyBennerPosition,setPosicaoBenner)] : []),
+      // Andamentos e motivo derrota serão habilitados quando houver envios confirmados.
       ...(!escritorio && carteira==='Agibank Regular'?[run('aging',loadMonthlyAging,setAgingMensal)]:[]),
     ]);
     if(activeRequest.current?.sequence===sequence)activeRequest.current=null;
@@ -878,17 +869,6 @@ export function EncerramentosPage({visible=true}:{visible?:boolean}) {
     refreshSequence.current += 1;
     activeRequest.current = null;
   },[]);
-
-  // Benner reflects the previous calendar month; pending reasons reflect
-  // the current task queue. Reload independently, without zeroing missing data.
-  useEffect(() => {
-    let active = true;const controller=new AbortController();const owner=runtimeScope();
-    if (escritorio) setMotivosPendentes(null);
-    if (visible && !isNubank && !escritorio) void analyticalRead(loadMotivosDerrotaPendentes,{priority:3,signal:controller.signal,isCurrent:()=>owner===runtimeScope()&&visibleRef.current})
-      .then(value => { if (active) setMotivosPendentes(value); })
-      .catch(cause => { if (active){setMotivosPendentes(null);setBlockErrors(previous=>({...previous,motivos:cause instanceof Error?cause.message:'Consulta indisponível.'}));} });
-    return () => { active = false;controller.abort(); };
-  },[carteira,portfolioRevision,snapshotRevision,isNubank,visible,escritorio]);
 
   // Events drive normal updates. The 5-minute check recovers missed events.
   useEffect(() => {
