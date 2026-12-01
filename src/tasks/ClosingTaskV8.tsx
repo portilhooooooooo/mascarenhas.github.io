@@ -15,7 +15,16 @@ const satisfaction = [['full','Integral'],['partial','Parcial'],['none','Não'],
 const reasons = [['pagamento_pendente','Pagamento pendente'],['obrigacao_fazer_pendente','Obrigação de fazer pendente'],['prazo_pendente','Prazo pendente'],['bloqueio_pendente','Bloqueio pendente'],['recurso_pendente','Recurso pendente'],['acordo_pendente','Acordo pendente'],['ausencia_decisao_definitiva','Ausência de decisão definitiva'],['outra_pendencia','Outra pendência']];
 export function ClosingTaskV8({draftKey,busy,error,onSubmit,onSkip}:Props) {
   const [answers,setAnswers]=useQaField<Partial<Record<Field,Value>>>(draftKey,'closing.v8.answers',{});
-  const set=(field:Field,value:Value)=>setAnswers(prev=>({...prev,[field]:value}));
+  const set=(field:Field,value:Value)=>setAnswers(prev=>{
+    const next={...prev,[field]:value};
+    if(prev[field]!==value&&['sentence_outcome','had_appeal','appeal_outcome','appeal_effect','reform_scope'].includes(field)){
+      delete next.merits_outcome;
+      if(field==='had_appeal'){delete next.appeal_outcome;delete next.appeal_effect;delete next.reform_scope;}
+      if(field==='appeal_outcome'){delete next.appeal_effect;delete next.reform_scope;}
+      if(field==='appeal_effect')delete next.reform_scope;
+    }
+    return next;
+  });
   const selected=(field:Field)=>Object.prototype.hasOwnProperty.call(answers,field);
   const val=(field:Field)=>answers[field]??null;
   const stages=['Sentença','Acórdão','Condenações e custas','Trânsito em julgado','Cumprimento','Pagamento','Conclusão'] as const;
@@ -48,18 +57,42 @@ export function ClosingTaskV8({draftKey,busy,error,onSubmit,onSkip}:Props) {
       </div>
     </TaskQuestion>;
   };
-  const required:Field[]=['sentence_outcome','had_appeal','merits_outcome','dmt','dmo','obf','legal_costs','attorney_fees','transit_confirmed','execution_requested','payment_required','classification','eligible'];
-  if(val('had_appeal')===true) required.push('appeal_outcome','appeal_effect');
-  if(val('had_appeal')===true&&val('appeal_effect')==='reformed') required.push('reform_scope');
-  if(val('transit_confirmed')===true) required.push('final_judgment_on');
-  if(val('legal_costs')===true) required.push('costs_status');
-  if(val('attorney_fees')===true) required.push('fees_status');
-  if(val('execution_requested')===true) required.push('execution_status','obligation_satisfied');
-  if(val('payment_required')===true) required.push('payment_status','payment_receipt','payment_nature');
-  if(val('eligible')===false) required.push('reason');
+  // Derive only from answers given by the analyst, never from classifier data.
+  const appealChoice=val('appeal_outcome');
+  const officialChange=appealChoice==='denied_official_change'||appealChoice==='not_heard_official_change';
+  const appealOutcome=officialChange?String(appealChoice).replace('_official_change',''):appealChoice;
+  const noChangeAppeal=val('had_appeal')===true&&!officialChange&&(appealOutcome==='denied'||appealOutcome==='not_heard');
+  const effect=noChangeAppeal?'maintained':val('appeal_effect');
+  const scopes=val('reform_scope');
+  const ancillary=['award_amount','restitution_mode','attorney_fees','legal_costs','legal_aid','interest_and_adjustment'];
+  const accessoryOnly=effect==='reformed'&&Array.isArray(scopes)&&scopes.length>0&&scopes.every(x=>ancillary.includes(x));
+  const askMerit=val('had_appeal')===true&&effect==='reformed'&&selected('reform_scope')&&!accessoryOnly;
+  const finalMerit=val('had_appeal')===false||(val('had_appeal')===true&&(effect==='maintained'||accessoryOnly))
+    ?val('sentence_outcome'):askMerit?val('merits_outcome'):null;
+  const favorable=finalMerit==='dismissed_on_merits'||finalMerit==='extinguished_without_merits';
+  const irrelevant:Field[]=['dmt','dmo','obf','legal_costs','attorney_fees','costs_status','fees_status','execution_requested','execution_status','obligation_satisfied','payment_required','payment_status','payment_receipt','payment_nature'];
+  const required:Field[]=['sentence_outcome','had_appeal','transit_confirmed','classification','eligible'];
+  if(val('had_appeal')===true){
+    required.push('appeal_outcome');
+    if(!noChangeAppeal)required.push('appeal_effect');
+    if(effect==='reformed')required.push('reform_scope');
+    if(askMerit)required.push('merits_outcome');
+  }
+  if(val('transit_confirmed')===true)required.push('final_judgment_on');
+  if(!favorable){
+    required.push('dmt','dmo','obf','legal_costs','attorney_fees','execution_requested','payment_required');
+    if(val('legal_costs')===true)required.push('costs_status');
+    if(val('attorney_fees')===true)required.push('fees_status');
+    if(val('execution_requested')===true)required.push('execution_status','obligation_satisfied');
+    if(val('payment_required')===true)required.push('payment_status','payment_receipt','payment_nature');
+  }
+  if(val('eligible')===false)required.push('reason');
   const conclusion=String(val('conclusion')??'');
   const ready=required.every(selected)&&/^identificamos\b/i.test(conclusion.trim())&&conclusion.trim().length>12&&!(val('eligible')===true&&val('classification')==='indeterminado')&&(val('eligible')!==false||Boolean(val('reason')));
   const submit=(event:FormEvent)=>{event.preventDefault();if(!ready||busy)return;const result=Object.fromEntries(fields.map(k=>[k,val(k)])) as Record<Field,Value>;
+    result.merits_outcome=finalMerit;
+    result.appeal_outcome=appealOutcome;
+    result.appeal_effect=effect;
     if(result.had_appeal!==true){result.appeal_outcome=null;result.appeal_effect=null;}
     if(result.appeal_effect!=='reformed')result.reform_scope=null;
     if(result.legal_costs!==true)result.costs_status=null;
@@ -67,23 +100,24 @@ export function ClosingTaskV8({draftKey,busy,error,onSubmit,onSkip}:Props) {
     if(result.transit_confirmed!==true)result.final_judgment_on=null;
     if(result.execution_requested!==true){result.execution_status=null;result.obligation_satisfied=null;}
     if(result.payment_required!==true){result.payment_status=null;result.payment_receipt=null;result.payment_nature=null;}
+    if(favorable)irrelevant.forEach(field=>{result[field]=null;});
     if(result.eligible!==false)result.reason=null;
     void onSubmit({...result,workflow_version:8});
   };
   return <TaskForm className="closing-flow closing-v8" progressive draftKey={draftKey} stages={stages} dynamicStages onSubmit={submit}>
     {choice('Sentença','sentence_outcome','Qual foi o resultado da sentença?',merit)}
     {yes('Acórdão','had_appeal','Houve interposição de recurso?')}
-    {val('had_appeal')===true&&choice('Acórdão','appeal_outcome','Qual foi o resultado do recurso?',[['granted','Provido'],['partial','Parcialmente provido'],['denied','Desprovido'],['not_heard','Não conhecido'],['unknown','Inconclusivo'],['','Não identificado']])}
-    {val('had_appeal')===true&&choice('Acórdão','appeal_effect','Qual foi o efeito do acórdão sobre a sentença?',[['maintained','Mantida'],['reformed','Reformada'],['annulled','Anulada'],['unknown','Inconclusivo']])}
-    {val('had_appeal')===true&&val('appeal_effect')==='reformed'&&multi('Acórdão','reform_scope','Quais pontos foram reformados?',[['merits','Mérito'],['material_damages','DMT'],['moral_damages','DMO'],['specific_performance','OBF'],['award_amount','Valor'],['restitution_mode','Restituição'],['attorney_fees','Honorários'],['legal_costs','Custas'],['legal_aid','Justiça gratuita'],['interest_and_adjustment','Juros e correção'],['procedural','Processual'],['unknown','Inconclusivo']])}
-    {choice('Acórdão','merits_outcome','Qual é o resultado vigente do mérito?',merit)}
-    {yes('Condenações e custas','dmt','Há condenação vigente em danos materiais (DMT)?')}
-    {yes('Condenações e custas','dmo','Há condenação vigente em danos morais (DMO)?')}
-    {yes('Condenações e custas','obf','Há obrigação de fazer vigente (OBF)?')}
-    {yes('Condenações e custas','legal_costs','Há custas processuais atribuídas ao banco?')}
-    {val('legal_costs')===true&&choice('Condenações e custas','costs_status','Qual é a situação das custas?',costs)}
-    {yes('Condenações e custas','attorney_fees','Há honorários sucumbenciais atribuídos ao banco?')}
-    {val('attorney_fees')===true&&choice('Condenações e custas','fees_status','Qual é a situação dos honorários?',costs)}
+    {val('had_appeal')===true&&choice('Acórdão','appeal_outcome','Qual foi o resultado do recurso?',[['granted','Provido'],['partial','Parcialmente provido'],['denied','Desprovido'],['not_heard','Não conhecido'],['denied_official_change','Desprovido, com alteração expressa de ofício'],['not_heard_official_change','Não conhecido, com alteração expressa de ofício'],['unknown','Inconclusivo'],['','Não identificado']])}
+    {val('had_appeal')===true&&selected('appeal_outcome')&&!noChangeAppeal&&choice('Acórdão','appeal_effect','Qual foi o efeito do acórdão sobre a sentença?',[['maintained','Mantida'],['reformed','Reformada'],['annulled','Anulada'],['unknown','Inconclusivo']])}
+    {val('had_appeal')===true&&effect==='reformed'&&multi('Acórdão','reform_scope','Quais pontos foram reformados?',[['merits','Mérito'],['material_damages','DMT'],['moral_damages','DMO'],['specific_performance','OBF'],['award_amount','Valor'],['restitution_mode','Restituição'],['attorney_fees','Honorários'],['legal_costs','Custas'],['legal_aid','Justiça gratuita'],['interest_and_adjustment','Juros e correção'],['procedural','Processual'],['unknown','Inconclusivo']])}
+    {askMerit&&choice('Acórdão','merits_outcome','Qual é o resultado vigente do mérito?',merit)}
+    {!favorable&&yes('Condenações e custas','dmt','Há condenação vigente em danos materiais (DMT)?')}
+    {!favorable&&yes('Condenações e custas','dmo','Há condenação vigente em danos morais (DMO)?')}
+    {!favorable&&yes('Condenações e custas','obf','Há obrigação de fazer vigente (OBF)?')}
+    {!favorable&&yes('Condenações e custas','legal_costs','Há custas processuais atribuídas ao banco?')}
+    {!favorable&&val('legal_costs')===true&&choice('Condenações e custas','costs_status','Qual é a situação das custas?',costs)}
+    {!favorable&&yes('Condenações e custas','attorney_fees','Há honorários sucumbenciais atribuídos ao banco?')}
+    {!favorable&&val('attorney_fees')===true&&choice('Condenações e custas','fees_status','Qual é a situação dos honorários?',costs)}
     {yes('Trânsito em julgado','transit_confirmed','O trânsito em julgado foi confirmado?')}
     {val('transit_confirmed')===true&&<TaskQuestion key="final_judgment_on" number={String(++number)} stage="Trânsito em julgado" question="Qual é a data do trânsito em julgado?">
       <div className="closing-v8-date" data-qa-answered={selected('final_judgment_on')}>
@@ -91,13 +125,13 @@ export function ClosingTaskV8({draftKey,busy,error,onSubmit,onSkip}:Props) {
         <OptionGroup name="transit_date_unknown" disabled={busy} value={selected('final_judgment_on')&&val('final_judgment_on')===null?UNKNOWN:null} onChange={()=>set('final_judgment_on',null)} options={[{value:UNKNOWN,label:'Data não localizada'}]}/>
       </div>
     </TaskQuestion>}
-    {yes('Cumprimento','execution_requested','Existe cumprimento de sentença?')}
-    {val('execution_requested')===true&&choice('Cumprimento','execution_status','Qual é a situação do cumprimento?',[['active','Em andamento'],['extinguished','Extinto'],['suspended','Suspenso'],['','Inconclusivo']])}
-    {val('execution_requested')===true&&choice('Cumprimento','obligation_satisfied','A obrigação foi satisfeita?',satisfaction)}
-    {yes('Pagamento','payment_required','Existe obrigação de pagar?')}
-    {val('payment_required')===true&&choice('Pagamento','payment_status','Houve pagamento?',satisfaction)}
-    {val('payment_required')===true&&yes('Pagamento','payment_receipt','Existe comprovante localizado?')}
-    {val('payment_required')===true&&multi('Pagamento','payment_nature','Qual é a natureza do pagamento?',[['condemnation','Condenação'],['agreement','Acordo'],['legal_costs','Custas'],['attorney_fees','Honorários'],['judicial_deposit','Depósito judicial']])}
+    {!favorable&&yes('Cumprimento','execution_requested','Existe cumprimento de sentença?')}
+    {!favorable&&val('execution_requested')===true&&choice('Cumprimento','execution_status','Qual é a situação do cumprimento?',[['active','Em andamento'],['extinguished','Extinto'],['suspended','Suspenso'],['','Inconclusivo']])}
+    {!favorable&&val('execution_requested')===true&&choice('Cumprimento','obligation_satisfied','A obrigação foi satisfeita?',satisfaction)}
+    {!favorable&&yes('Pagamento','payment_required','Existe obrigação de pagar?')}
+    {!favorable&&val('payment_required')===true&&choice('Pagamento','payment_status','Houve pagamento?',satisfaction)}
+    {!favorable&&val('payment_required')===true&&yes('Pagamento','payment_receipt','Existe comprovante localizado?')}
+    {!favorable&&val('payment_required')===true&&multi('Pagamento','payment_nature','Qual é a natureza do pagamento?',[['condemnation','Condenação'],['agreement','Acordo'],['legal_costs','Custas'],['attorney_fees','Honorários'],['judicial_deposit','Depósito judicial']])}
     {choice('Conclusão','classification','Qual é a classificação do processo?',[['vitoria','Vitória (inclui extinção)'],['derrota','Derrota'],['derrota_voluntaria','Derrota Voluntária'],['acordo','Acordo'],['indeterminado','Indeterminado']])}
     {choice('Conclusão','eligible','O processo está apto ao encerramento?',[['true','Apto'],['false','Não apto'],['','Inconclusivo']],true)}
     {val('eligible')===false&&choice('Conclusão','reason','Qual é o motivo da inaptidão?',reasons)}
