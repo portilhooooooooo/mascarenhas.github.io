@@ -183,7 +183,9 @@ function ProgressiveTaskForm({ children, draftKey = '', stages, stageStates, dyn
         return;
       }
       if (event.ctrlKey) return;
-      if (target instanceof HTMLElement && target.closest('[role="dialog"]')) return;
+      const dialog=target instanceof HTMLElement?target.closest('[role="dialog"]'):null;
+      const closingCard=form.classList.contains('closing-v8')&&form.closest('.task-card-shell');
+      if (dialog&&dialog!==closingCard) return;
       // Após escolher um processo na fila, o foco continua no botão da fila;
       // atalhos numéricos devem funcionar ali sem exigir novo clique no formulário.
       const workspace = form.closest('.task-station');
@@ -213,7 +215,7 @@ function ProgressiveTaskForm({ children, draftKey = '', stages, stageStates, dyn
         return;
       }
       if (/^[1-9]$/.test(event.key)) {
-        const options = form.querySelectorAll<HTMLInputElement>('.qa-step:not([hidden]) .task-option-card input[type="radio"]');
+        const options = form.querySelectorAll<HTMLInputElement>(form.classList.contains('closing-v8')?'.qa-step:not([hidden]) .task-option-card input[type="radio"], .qa-step:not([hidden]) .task-option-card input[type="checkbox"]':'.qa-step:not([hidden]) .task-option-card input[type="radio"]');
         const selected = options[Number(event.key) - 1];
         if (selected && !selected.disabled) {
           event.preventDefault();

@@ -1,6 +1,6 @@
 import { type FormEvent } from 'react';
 import { useQaField } from './qaDraft';
-import { TaskForm, TaskQuestion, TaskActionBar } from './TaskQuestion';
+import { TaskForm, TaskQuestion, TaskActionBar, OptionGroup } from './TaskQuestion';
 import './closingAnalysisFlow.css';
 
 type Value = string | boolean | null | string[];
@@ -18,15 +18,44 @@ export function ClosingTaskV8({draftKey,busy,error,onSubmit,onSkip}:Props) {
   const set=(field:Field,value:Value)=>setAnswers(prev=>({...prev,[field]:value}));
   const selected=(field:Field)=>Object.prototype.hasOwnProperty.call(answers,field);
   const val=(field:Field)=>answers[field]??null;
-  const choice=(field:Field,label:string,options:string[][],bool=false)=><label className="closing-v8-field" key={field}><span>{label}</span><select disabled={busy} value={selected(field)?String(val(field)??''):'__unset'} onChange={e=>{const v=e.target.value;if(v==='__unset'){setAnswers(prev=>{const next={...prev};delete next[field];return next;});}else set(field,v===''?null:bool?v==='true':v);}}><option value="__unset" disabled>Selecionar</option>{options.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>;
-  const yes=(field:Field,label:string)=>choice(field,label,binary,true);
-  const multi=(field:Field,label:string,options:string[][])=><fieldset className="closing-v8-multi"><legend>{label}</legend>{options.map(([v,l])=><label key={v}><input type="checkbox" disabled={busy} checked={Array.isArray(val(field))&&(val(field) as string[]).includes(v)} onChange={e=>{const old=Array.isArray(val(field))?val(field) as string[]:[];const next=e.target.checked?[...old,v]:old.filter(x=>x!==v);set(field,next.length?next:null);}}/>{l}</label>)}</fieldset>;
+  const stages=['Sentença','Acórdão','Condenações e custas','Trânsito em julgado','Cumprimento','Pagamento','Conclusão'] as const;
+  type Stage = typeof stages[number];
+  const UNKNOWN='__unknown';
+  let number=0;
+  const choice=(stage:Stage,field:Field,question:string,options:string[][],bool=false)=>
+    <TaskQuestion key={field} number={String(++number)} stage={stage} question={question}>
+      <OptionGroup name={field} disabled={busy}
+        value={selected(field)?(val(field)===null?UNKNOWN:String(val(field))):null}
+        options={options.map(([value,label])=>({value:value||UNKNOWN,label}))}
+        onChange={value=>set(field,value===UNKNOWN?null:bool?value==='true':value)}/>
+    </TaskQuestion>;
+  const yes=(stage:Stage,field:Field,question:string)=>choice(stage,field,question,binary,true);
+  const multi=(stage:Stage,field:Field,question:string,options:string[][])=>{
+    const values=Array.isArray(val(field))?val(field) as string[]:[];
+    const items=[...options,[UNKNOWN,'Não identificado / não se aplica']];
+    return <TaskQuestion key={field} number={String(++number)} stage={stage} question={question}>
+      <div className="closing-v8-multi task-option-grid" data-qa-answered={selected(field)&&((values.length>0)||val(field)===null)}>
+        {items.map(([value,label],index)=><label key={value} className="task-option-card">
+          <input type="checkbox" disabled={busy}
+            checked={value===UNKNOWN?selected(field)&&val(field)===null:values.includes(value)}
+            onChange={e=>{
+              if(value===UNKNOWN){if(e.target.checked)set(field,null);else setAnswers(prev=>{const next={...prev};delete next[field];return next;});return;}
+              const next=e.target.checked?[...values,value]:values.filter(x=>x!==value);
+              if(next.length)set(field,next);else setAnswers(prev=>{const copy={...prev};delete copy[field];return copy;});
+            }}/>
+          <span>{index<9&&<kbd className="qa-option-key" aria-hidden="true">{index+1}</kbd>}<strong>{label}</strong></span>
+        </label>)}
+      </div>
+    </TaskQuestion>;
+  };
   const required:Field[]=['sentence_outcome','had_appeal','merits_outcome','dmt','dmo','obf','legal_costs','attorney_fees','transit_confirmed','execution_requested','payment_required','classification','eligible'];
   if(val('had_appeal')===true) required.push('appeal_outcome','appeal_effect');
+  if(val('had_appeal')===true&&val('appeal_effect')==='reformed') required.push('reform_scope');
+  if(val('transit_confirmed')===true) required.push('final_judgment_on');
   if(val('legal_costs')===true) required.push('costs_status');
   if(val('attorney_fees')===true) required.push('fees_status');
   if(val('execution_requested')===true) required.push('execution_status','obligation_satisfied');
-  if(val('payment_required')===true) required.push('payment_status','payment_receipt');
+  if(val('payment_required')===true) required.push('payment_status','payment_receipt','payment_nature');
   if(val('eligible')===false) required.push('reason');
   const conclusion=String(val('conclusion')??'');
   const ready=required.every(selected)&&/^identificamos\b/i.test(conclusion.trim())&&conclusion.trim().length>12&&!(val('eligible')===true&&val('classification')==='indeterminado')&&(val('eligible')!==false||Boolean(val('reason')));
@@ -41,14 +70,42 @@ export function ClosingTaskV8({draftKey,busy,error,onSubmit,onSkip}:Props) {
     if(result.eligible!==false)result.reason=null;
     void onSubmit({...result,workflow_version:8});
   };
-  return <TaskForm className="task-renderer closing-v8" onSubmit={submit}>
-    <TaskQuestion number="1" question="Sentença"><div className="closing-v8-grid">{choice('sentence_outcome','Resultado da sentença',merit)}</div></TaskQuestion>
-    <TaskQuestion number="2" question="Acórdão"><div className="closing-v8-grid">{yes('had_appeal','Houve recurso?')}{val('had_appeal')===true&&<>{choice('appeal_outcome','Resultado do recurso',[['granted','Provido'],['partial','Parcialmente provido'],['denied','Desprovido'],['not_heard','Não conhecido'],['unknown','Inconclusivo'],['','Não identificado']])}{choice('appeal_effect','Efeito sobre a sentença',[['maintained','Mantida'],['reformed','Reformada'],['annulled','Anulada'],['unknown','Inconclusivo']])}</>}{choice('merits_outcome','Resultado vigente do mérito',merit)}</div>{val('had_appeal')===true&&val('appeal_effect')==='reformed'&&multi('reform_scope','Escopo da reforma',[['merits','Mérito'],['material_damages','DMT'],['moral_damages','DMO'],['specific_performance','OBF'],['award_amount','Valor'],['restitution_mode','Restituição'],['attorney_fees','Honorários'],['legal_costs','Custas'],['legal_aid','Justiça gratuita'],['interest_and_adjustment','Juros e correção'],['procedural','Processual'],['unknown','Inconclusivo']])}</TaskQuestion>
-    <TaskQuestion number="3" question="Condenações e custas"><div className="closing-v8-grid">{yes('dmt','Danos materiais')}{yes('dmo','Danos morais')}{yes('obf','Obrigação de fazer')}{yes('legal_costs','Custas atribuídas ao banco')}{val('legal_costs')===true&&choice('costs_status','Situação das custas',costs)}{yes('attorney_fees','Honorários atribuídos ao banco')}{val('attorney_fees')===true&&choice('fees_status','Situação dos honorários',costs)}</div></TaskQuestion>
-    <TaskQuestion number="4" question="Trânsito em julgado"><div className="closing-v8-grid">{yes('transit_confirmed','Trânsito confirmado?')}{val('transit_confirmed')===true&&<label className="closing-v8-field"><span>Data do trânsito (se conhecida)</span><input type="date" disabled={busy} value={String(val('final_judgment_on')??'')} onChange={e=>set('final_judgment_on',e.target.value||null)}/></label>}</div></TaskQuestion>
-    <TaskQuestion number="5" question="Cumprimento de sentença"><div className="closing-v8-grid">{yes('execution_requested','Existe cumprimento?')}{val('execution_requested')===true&&<>{choice('execution_status','Situação',[['active','Em andamento'],['extinguished','Extinto'],['suspended','Suspenso'],['','Inconclusivo']])}{choice('obligation_satisfied','Satisfação da obrigação',satisfaction)}</>}</div></TaskQuestion>
-    <TaskQuestion number="6" question="Pagamento"><div className="closing-v8-grid">{yes('payment_required','Existe obrigação de pagar?')}{val('payment_required')===true&&<>{choice('payment_status','Pagamento',satisfaction)}{yes('payment_receipt','Comprovante localizado?')}</>}</div>{val('payment_required')===true&&multi('payment_nature','Natureza do pagamento',[['condemnation','Condenação'],['agreement','Acordo'],['legal_costs','Custas'],['attorney_fees','Honorários'],['judicial_deposit','Depósito judicial']])}</TaskQuestion>
-    <TaskQuestion number="7" question="Conclusão"><div className="closing-v8-grid">{choice('classification','Classificação',[['vitoria','Vitória (inclui extinção)'],['derrota','Derrota'],['derrota_voluntaria','Derrota Voluntária'],['acordo','Acordo'],['indeterminado','Indeterminado']])}{choice('eligible','Aptidão',[['true','Apto'],['false','Não apto'],['','Inconclusivo']],true)}{val('eligible')===false&&choice('reason','Motivo da inaptidão',reasons)}</div><label className="closing-v8-field"><span>Conclusão da análise</span><textarea disabled={busy} rows={4} maxLength={4000} placeholder="Identificamos..." value={conclusion} onChange={e=>set('conclusion',e.target.value)}/></label></TaskQuestion>
+  return <TaskForm className="closing-flow closing-v8" progressive draftKey={draftKey} stages={stages} dynamicStages onSubmit={submit}>
+    {choice('Sentença','sentence_outcome','Qual foi o resultado da sentença?',merit)}
+    {yes('Acórdão','had_appeal','Houve interposição de recurso?')}
+    {val('had_appeal')===true&&choice('Acórdão','appeal_outcome','Qual foi o resultado do recurso?',[['granted','Provido'],['partial','Parcialmente provido'],['denied','Desprovido'],['not_heard','Não conhecido'],['unknown','Inconclusivo'],['','Não identificado']])}
+    {val('had_appeal')===true&&choice('Acórdão','appeal_effect','Qual foi o efeito do acórdão sobre a sentença?',[['maintained','Mantida'],['reformed','Reformada'],['annulled','Anulada'],['unknown','Inconclusivo']])}
+    {val('had_appeal')===true&&val('appeal_effect')==='reformed'&&multi('Acórdão','reform_scope','Quais pontos foram reformados?',[['merits','Mérito'],['material_damages','DMT'],['moral_damages','DMO'],['specific_performance','OBF'],['award_amount','Valor'],['restitution_mode','Restituição'],['attorney_fees','Honorários'],['legal_costs','Custas'],['legal_aid','Justiça gratuita'],['interest_and_adjustment','Juros e correção'],['procedural','Processual'],['unknown','Inconclusivo']])}
+    {choice('Acórdão','merits_outcome','Qual é o resultado vigente do mérito?',merit)}
+    {yes('Condenações e custas','dmt','Há condenação vigente em danos materiais (DMT)?')}
+    {yes('Condenações e custas','dmo','Há condenação vigente em danos morais (DMO)?')}
+    {yes('Condenações e custas','obf','Há obrigação de fazer vigente (OBF)?')}
+    {yes('Condenações e custas','legal_costs','Há custas processuais atribuídas ao banco?')}
+    {val('legal_costs')===true&&choice('Condenações e custas','costs_status','Qual é a situação das custas?',costs)}
+    {yes('Condenações e custas','attorney_fees','Há honorários sucumbenciais atribuídos ao banco?')}
+    {val('attorney_fees')===true&&choice('Condenações e custas','fees_status','Qual é a situação dos honorários?',costs)}
+    {yes('Trânsito em julgado','transit_confirmed','O trânsito em julgado foi confirmado?')}
+    {val('transit_confirmed')===true&&<TaskQuestion key="final_judgment_on" number={String(++number)} stage="Trânsito em julgado" question="Qual é a data do trânsito em julgado?">
+      <div className="closing-v8-date" data-qa-answered={selected('final_judgment_on')}>
+        <label className="closing-date-answer"><span>Data</span><input type="date" disabled={busy} value={String(val('final_judgment_on')??'')} onChange={e=>{if(e.target.value)set('final_judgment_on',e.target.value);else setAnswers(prev=>{const next={...prev};delete next.final_judgment_on;return next;});}}/></label>
+        <OptionGroup name="transit_date_unknown" disabled={busy} value={selected('final_judgment_on')&&val('final_judgment_on')===null?UNKNOWN:null} onChange={()=>set('final_judgment_on',null)} options={[{value:UNKNOWN,label:'Data não localizada'}]}/>
+      </div>
+    </TaskQuestion>}
+    {yes('Cumprimento','execution_requested','Existe cumprimento de sentença?')}
+    {val('execution_requested')===true&&choice('Cumprimento','execution_status','Qual é a situação do cumprimento?',[['active','Em andamento'],['extinguished','Extinto'],['suspended','Suspenso'],['','Inconclusivo']])}
+    {val('execution_requested')===true&&choice('Cumprimento','obligation_satisfied','A obrigação foi satisfeita?',satisfaction)}
+    {yes('Pagamento','payment_required','Existe obrigação de pagar?')}
+    {val('payment_required')===true&&choice('Pagamento','payment_status','Houve pagamento?',satisfaction)}
+    {val('payment_required')===true&&yes('Pagamento','payment_receipt','Existe comprovante localizado?')}
+    {val('payment_required')===true&&multi('Pagamento','payment_nature','Qual é a natureza do pagamento?',[['condemnation','Condenação'],['agreement','Acordo'],['legal_costs','Custas'],['attorney_fees','Honorários'],['judicial_deposit','Depósito judicial']])}
+    {choice('Conclusão','classification','Qual é a classificação do processo?',[['vitoria','Vitória (inclui extinção)'],['derrota','Derrota'],['derrota_voluntaria','Derrota Voluntária'],['acordo','Acordo'],['indeterminado','Indeterminado']])}
+    {choice('Conclusão','eligible','O processo está apto ao encerramento?',[['true','Apto'],['false','Não apto'],['','Inconclusivo']],true)}
+    {val('eligible')===false&&choice('Conclusão','reason','Qual é o motivo da inaptidão?',reasons)}
+    <TaskQuestion key="conclusion" number={String(++number)} stage="Conclusão" question="Qual é a conclusão da análise?">
+      <label className="closing-disagreement-field"><span>Conclusão</span><textarea disabled={busy} rows={4} maxLength={4000} placeholder="Identificamos..." value={conclusion} onChange={e=>set('conclusion',e.target.value)}/></label>
+      {val('eligible')===true&&val('classification')==='indeterminado'&&<p role="alert" className="closing-inline-note">Uma classificação indeterminada não pode ser marcada como apta. Revise as respostas anteriores.</p>}
+      {conclusion.length>0&&!/^identificamos\b/i.test(conclusion.trim())&&<p className="closing-inline-note">Inicie a conclusão com “Identificamos”.</p>}
+    </TaskQuestion>
     {error&&<p role="alert">{error}</p>}
     <TaskActionBar busy={busy} ready={ready} onSkip={()=>void onSkip()}/>
   </TaskForm>;
