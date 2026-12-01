@@ -201,3 +201,56 @@ html[data-mba-theme="lua"] .app-shell > .main-area > .topbar {
 html[data-mba-theme="lua"] .app-shell > .main-area > .topbar {
   border-bottom-color:#353b40 !important;
 }
+
+
+/* Backoffice original navigation icons: approved soft-depth palette.
+   The sidebar stays dark in both application themes; only the icon state changes. */
+.app-shell .sidebar .bo-nav-icon {
+  --bo-detail-0: #B2B9B4;
+  --bo-detail-1: #838D8B;
+  --bo-body-0: #777F7E;
+  --bo-body-1: #505B5B;
+  --bo-accent-0: #C7CFCA;
+  --bo-accent-1: #959F9A;
+  --bo-shine-0: #DDE2DF;
+  --bo-shine-1: #C0C9C3;
+}
+.app-shell .sidebar button:hover > .bo-nav-icon {
+  --bo-detail-0: #C5CDCA;
+  --bo-detail-1: #A1ABA8;
+  --bo-body-0: #929D99;
+  --bo-body-1: #677471;
+  --bo-accent-0: #E1E6E2;
+  --bo-accent-1: #B7C2BA;
+  --bo-shine-0: #F0F2F0;
+  --bo-shine-1: #CED8D0;
+}
+.app-shell .sidebar button.active > .bo-nav-icon,
+.app-shell .sidebar button[aria-current='page'] > .bo-nav-icon {
+  --bo-detail-0: #F2AE84;
+  --bo-detail-1: #B96E49;
+  --bo-body-0: #98684F;
+  --bo-body-1: #694635;
+  --bo-accent-0: #FFD0AF;
+  --bo-accent-1: #E58B58;
+  --bo-shine-0: #FFF5EC;
+  --bo-shine-1: #F2AE84;
+}
+.app-shell .sidebar button:disabled > .bo-nav-icon {
+  --bo-detail-0: #747B79;
+  --bo-detail-1: #575F5D;
+  --bo-body-0: #4F5655;
+  --bo-body-1: #383F3E;
+  --bo-accent-0: #818A85;
+  --bo-accent-1: #616A65;
+  --bo-shine-0: #A0A8A3;
+  --bo-shine-1: #7B837E;
+}
+.app-shell .sidebar .bo-nav-icon .bo-detail-0 { stop-color: var(--bo-detail-0, #B2B9B4); }
+.app-shell .sidebar .bo-nav-icon .bo-detail-1 { stop-color: var(--bo-detail-1, #838D8B); }
+.app-shell .sidebar .bo-nav-icon .bo-body-0 { stop-color: var(--bo-body-0, #777F7E); }
+.app-shell .sidebar .bo-nav-icon .bo-body-1 { stop-color: var(--bo-body-1, #505B5B); }
+.app-shell .sidebar .bo-nav-icon .bo-accent-0 { stop-color: var(--bo-accent-0, #C7CFCA); }
+.app-shell .sidebar .bo-nav-icon .bo-accent-1 { stop-color: var(--bo-accent-1, #959F9A); }
+.app-shell .sidebar .bo-nav-icon .bo-shine-0 { stop-color: var(--bo-shine-0, #DDE2DF); }
+.app-shell .sidebar .bo-nav-icon .bo-shine-1 { stop-color: var(--bo-shine-1, #C0C9C3); }
