@@ -110,7 +110,7 @@ export function ClosingTaskV8({draftKey,busy,error,onSubmit,onSkip}:Props) {
     {val('had_appeal')===true&&choice('Acórdão','appeal_outcome','Qual foi o resultado do recurso?',[['granted','Provido'],['partial','Parcialmente provido'],['denied','Desprovido'],['not_heard','Não conhecido'],['denied_official_change','Desprovido, com alteração expressa de ofício'],['not_heard_official_change','Não conhecido, com alteração expressa de ofício'],['unknown','Inconclusivo'],['','Não identificado']])}
     {val('had_appeal')===true&&selected('appeal_outcome')&&!noChangeAppeal&&choice('Acórdão','appeal_effect','Qual foi o efeito do acórdão sobre a sentença?',[['maintained','Mantida'],['reformed','Reformada'],['annulled','Anulada'],['unknown','Inconclusivo']])}
     {val('had_appeal')===true&&effect==='reformed'&&multi('Acórdão','reform_scope','Quais pontos foram reformados?',[['merits','Mérito'],['material_damages','DMT'],['moral_damages','DMO'],['specific_performance','OBF'],['award_amount','Valor'],['restitution_mode','Restituição'],['attorney_fees','Honorários'],['legal_costs','Custas'],['legal_aid','Justiça gratuita'],['interest_and_adjustment','Juros e correção'],['procedural','Processual'],['unknown','Inconclusivo']])}
-    {askMerit&&choice('Acórdão','merits_outcome','Qual é o resultado vigente do mérito?',merit)}
+    {askMerit&&choice('Acórdão','merits_outcome','Qual foi o novo resultado do mérito após a reforma?',merit)}
     {!favorable&&yes('Condenações e custas','dmt','Há condenação vigente em danos materiais (DMT)?')}
     {!favorable&&yes('Condenações e custas','dmo','Há condenação vigente em danos morais (DMO)?')}
     {!favorable&&yes('Condenações e custas','obf','Há obrigação de fazer vigente (OBF)?')}

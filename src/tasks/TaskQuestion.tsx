@@ -199,7 +199,7 @@ function ProgressiveTaskForm({ children, draftKey = '', stages, stageStates, dyn
           return;
         }
         // Outros botões focados mantêm seu comportamento nativo.
-        if (button) return;
+        if (button && !(closingCard && current < total - 1 && form.contains(button))) return;
       }
       if (event.key === 'Backspace') {
         event.preventDefault();
@@ -228,6 +228,7 @@ function ProgressiveTaskForm({ children, draftKey = '', stages, stageStates, dyn
   }, [current, total, submitOnFinalEnter]);
 
   let questionIndex = -1;
+  const closingLayout=props.className?.split(' ').includes('closing-v8')===true;
   const navigation: QaNavigationValue = {
     canSubmit: total > 0 && current === total - 1,
   };
@@ -265,9 +266,9 @@ function ProgressiveTaskForm({ children, draftKey = '', stages, stageStates, dyn
         })}
       </div>
     </QaNavigation.Provider>
-    <div className="qa-footer">
+    <div className={closingLayout?"qa-footer closing-v8-footer":"qa-footer"}>
       <nav className="qa-keyboard-nav" aria-label="Navegação da análise">
-        <button type="button" onClick={previous} disabled={current === 0}>← Anterior <kbd>Backspace</kbd></button>
+        <button type="button" onClick={previous} disabled={current === 0}>{closingLayout?"Voltar":"← Anterior"} <kbd>Backspace</kbd></button>
         <span><kbd>1–9</kbd> Responder · <kbd>Enter</kbd> {navigation.canSubmit ? (submitOnFinalEnter ? 'Salvar análise' : 'Não conclui a análise') : 'Avançar'}</span>
         {current < total - 1 ? <button type="button" className="qa-next-button" onClick={next}>Próximo</button> : null}
       </nav>
