@@ -5,6 +5,7 @@ import type { Task, TaskProcess } from './model';
 import { DefenseAnalysisFlow, type DefenseAnalysisDraft } from './DefenseAnalysisFlow';
 import { ClosingAnalysisFlow, type ClosingAnalysisDraft, type ClosingPrefill } from './ClosingAnalysisFlow';
 import type { ApiRequest } from './renderersLegacy';
+import { ClosingTaskV8, type ClosingTaskDraft } from './ClosingTaskV8';
 import { clearQaDraft } from './qaDraft';
 
 export { AgreementRenderer, LiminarRenderer, OptionGroup, PaymentRenderer, UnsupportedRenderer } from './renderersLegacy';
@@ -121,9 +122,11 @@ function closingSentenceHint(process: TaskProcess): string | undefined {
 export function ClosingRenderer({ api, task, process, draftKey = '', onCompleted, onSkipped, onDeferred }: BaseRendererProps & { onDeferred: (process: TaskProcess, reopenAt: string) => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const classifierClassification = closingClassifierClassification(process);
+  const v8 = process.workflow_version === 8;
+  const classifierClassification = v8 ? null : closingClassifierClassification(process);
   const [closingPrefill, setClosingPrefill] = useState<{ processId: string; values: ClosingPrefill } | null>(null);
   useEffect(() => {
+    if (v8) return;
     let active = true;
     void api('/api/task-processes/' + process.id + '/encerramento-prefill')
       .then((values: ClosingPrefill) => {
@@ -133,7 +136,7 @@ export function ClosingRenderer({ api, task, process, draftKey = '', onCompleted
       })
       .catch(() => { /* Sem evidência, o formulário permanece normal. */ });
     return () => { active = false; };
-  }, [api, process.id]);
+  }, [api, process.id, v8]);
   const onPhaseEntered = useCallback((index: number, stage: string) => {
     if (document.hidden || !document.getElementById('tarefas')?.classList.contains('active')) return;
     void api(`/api/task-processes/${process.id}/analysis-activity`, {
@@ -141,7 +144,7 @@ export function ClosingRenderer({ api, task, process, draftKey = '', onCompleted
     }).catch(() => { /* A telemetria não pode bloquear a execução humana. */ });
   }, [api, process.id]);
 
-  const submit = async (draft: ClosingAnalysisDraft) => {
+  const submit = async (draft: ClosingAnalysisDraft | ClosingTaskDraft) => {
     setBusy(true);
     setError(null);
     try {
@@ -174,6 +177,7 @@ export function ClosingRenderer({ api, task, process, draftKey = '', onCompleted
     }
   };
 
+  if(v8) return <ClosingTaskV8 draftKey={draftKey} busy={busy} error={error} onSubmit={submit} onSkip={skip}/>;
   return <ClosingAnalysisFlow
     cnj={process.case_number || 'Processo sem número'}
     draftKey={draftKey}
