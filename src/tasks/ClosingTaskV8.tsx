@@ -4,7 +4,7 @@ import { TaskForm, TaskQuestion, TaskActionBar, OptionGroup } from './TaskQuesti
 import './closingAnalysisFlow.css';
 
 type Value = string | boolean | null | string[];
-const fields = ['sentence_outcome','had_appeal','appellant','appeal_outcome','appeal_effect','merits_outcome','reform_scope','dmt','dmo','obf','legal_costs','attorney_fees','costs_status','fees_status','transit_confirmed','final_judgment_on','execution_requested','execution_status','obligation_satisfied','payment_required','payment_status','payment_receipt','payment_nature','classification','eligible','conclusion','reason'] as const;
+const fields = ['sentence_outcome','had_appeal','appellant','appeal_outcome','appeal_effect','merits_outcome','reform_scope','dmt','dmo','obf','legal_costs','attorney_fees','costs_status','fees_status','transit_confirmed','final_judgment_on','execution_requested','execution_status','obligation_satisfied','payment_required','payment_status','payment_receipt','payment_nature','task_full_payment','classification','eligible','conclusion','reason'] as const;
 type Field = typeof fields[number];
 export type ClosingTaskDraft = Record<Field, Value> & {workflow_version:8;capture_contract:"judicial.semantic.v2";classification_agreed?:boolean;classification_disagreement_reason?:string|null};
 type Preview = {classification:string;classification_label:string;decision:string;conclusion:string;suggested_reopen_at:string|null};
@@ -88,10 +88,11 @@ export function ClosingTaskV8({draftKey,busy,error,onSubmit,onSkip,onPreview}:Pr
   const adverse=finalMerit==='upheld'||finalMerit==='partial';
   const postTransit=adverse&&val('transit_confirmed')===true;
   if(adverse)required.push('dmt','dmo','obf');
+  if(val('transit_confirmed')===true)required.push('final_judgment_on');
   if(postTransit){
     required.push('costs_status','execution_requested');
     if(val('execution_requested')===true)required.push('execution_status');
-    if(val('execution_requested')===false)required.push('final_judgment_on');
+    required.push('task_full_payment');
   }
   const factsReady=required.every(selected);
   const buildPayload=()=>{const result=Object.fromEntries(fields.map(k=>[k,val(k)])) as Record<Field,Value>;
@@ -103,14 +104,13 @@ export function ClosingTaskV8({draftKey,busy,error,onSubmit,onSkip,onPreview}:Pr
     result.legal_costs=null;
     result.attorney_fees=null;result.fees_status=null;
     result.payment_required=null;result.payment_status=null;result.payment_receipt=null;result.payment_nature=null;result.obligation_satisfied=null;
-    if(!postTransit){result.costs_status=null;result.execution_requested=null;result.execution_status=null;}
+    if(!postTransit){result.costs_status=null;result.execution_requested=null;result.execution_status=null;result.task_full_payment=null;}
     if(!adverse){result.dmt=null;result.dmo=null;result.obf=null;}
     if(result.had_appeal!==true)result.appellant=null;
     if(result.transit_confirmed!==true)result.final_judgment_on=null;
     if(result.execution_requested!==true){result.execution_status=null;result.obligation_satisfied=null;}
     if(result.payment_required!==true){result.payment_status=null;result.payment_receipt=null;result.payment_nature=null;}
     if(favorable)irrelevant.forEach(field=>{result[field]=null;});
-    if(favorable)result.final_judgment_on=null;
     result.classification=null;result.eligible=null;result.reason=null;result.conclusion=null;
     return {...result,workflow_version:8 as const,capture_contract:"judicial.semantic.v2" as const};
   };
@@ -145,15 +145,16 @@ export function ClosingTaskV8({draftKey,busy,error,onSubmit,onSkip,onPreview}:Pr
     {adverse&&yes('Condenações e custas','dmo','Há condenação vigente em danos morais (DMO)?')}
     {adverse&&yes('Condenações e custas','obf','Há obrigação de fazer vigente (OBF)?')}
     {yes('Trânsito em julgado','transit_confirmed','O trânsito em julgado foi confirmado?')}
-    {postTransit&&choice('Trânsito em julgado','costs_status','Custas foram pagas?',costs)}
-    {postTransit&&yes('Trânsito em julgado','execution_requested','Houve pedido de execução?')}
-    {postTransit&&val('execution_requested')===false&&<TaskQuestion key="final_judgment_on" number={String(++number)} stage="Trânsito em julgado" question="Qual é a data do trânsito em julgado?">
+    {val('transit_confirmed')===true&&<TaskQuestion key="final_judgment_on" number={String(++number)} stage="Trânsito em julgado" question="Qual é a data do trânsito em julgado?">
       <div className="closing-v8-date" data-qa-answered={selected('final_judgment_on')}>
         <label className="closing-date-answer"><span>Data</span><input type="date" disabled={busy} value={String(val('final_judgment_on')??'')} onChange={e=>{if(e.target.value)set('final_judgment_on',e.target.value);else setAnswers(prev=>{const next={...prev};delete next.final_judgment_on;return next;});}}/></label>
         <OptionGroup name="transit_date_unknown" disabled={busy} value={selected('final_judgment_on')&&val('final_judgment_on')===null?UNKNOWN:null} onChange={()=>set('final_judgment_on',null)} options={[{value:UNKNOWN,label:'Data não localizada'}]}/>
       </div>
     </TaskQuestion>}
+    {postTransit&&choice('Trânsito em julgado','costs_status','Custas foram pagas?',costs)}
+    {postTransit&&yes('Trânsito em julgado','execution_requested','Houve pedido de execução?')}
     {postTransit&&val('execution_requested')===true&&choice('Cumprimento','execution_status','Qual é a situação do cumprimento?',[['active','Em andamento'],['extinguished','Extinto'],['suspended','Suspenso'],['','Inconclusivo']])}
+    {postTransit&&choice('Cumprimento','task_full_payment','Houve pagamento integral da condenação?',binary.filter(([value])=>value!==''),true)}
     <TaskQuestion key="computed_conclusion" number={String(++number)} stage="Conclusão" question={computed?computed.conclusion+' Você concorda com essa informação?':'Resultado da análise'}>
       {computed?<><OptionGroup name="closing-confirmation" disabled={busy} value={confirmation?String(confirmation.agreed):null} options={[{value:'true',label:'Sim, concordo'},{value:'false',label:'Não, discordo'}]} onChange={value=>setReview({signature,agreed:value==='true',reason:''})}/>
         {confirmation?.agreed===false&&<label className="closing-disagreement-field"><span>Justifique a divergência</span><textarea disabled={busy} rows={4} maxLength={2000} value={confirmation.reason} onChange={e=>setReview({...confirmation,reason:e.target.value})}/></label>}
