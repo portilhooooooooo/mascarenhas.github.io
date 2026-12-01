@@ -1,4 +1,4 @@
-import { type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { useQaField } from './qaDraft';
 import { TaskForm, TaskQuestion, TaskActionBar, OptionGroup } from './TaskQuestion';
 import './closingAnalysisFlow.css';
@@ -6,14 +6,15 @@ import './closingAnalysisFlow.css';
 type Value = string | boolean | null | string[];
 const fields = ['sentence_outcome','had_appeal','appeal_outcome','appeal_effect','merits_outcome','reform_scope','dmt','dmo','obf','legal_costs','attorney_fees','costs_status','fees_status','transit_confirmed','final_judgment_on','execution_requested','execution_status','obligation_satisfied','payment_required','payment_status','payment_receipt','payment_nature','classification','eligible','conclusion','reason'] as const;
 type Field = typeof fields[number];
-export type ClosingTaskDraft = Record<Field, Value> & {workflow_version:8};
-type Props = {draftKey:string;busy:boolean;error:string|null;onSubmit:(draft:ClosingTaskDraft)=>void|Promise<void>;onSkip:()=>void|Promise<void>};
+export type ClosingTaskDraft = Record<Field, Value> & {workflow_version:8;classification_agreed?:boolean;classification_disagreement_reason?:string|null};
+type Preview = {classification:string;classification_label:string;decision:string;conclusion:string;suggested_reopen_at:string|null};
+type Props = {onPreview:(draft:ClosingTaskDraft)=>Promise<Preview>;draftKey:string;busy:boolean;error:string|null;onSubmit:(draft:ClosingTaskDraft)=>void|Promise<void>;onSkip:()=>void|Promise<void>};
 const merit = [['upheld','Procedente'],['partial','Parcialmente procedente'],['dismissed_on_merits','Improcedente'],['extinguished_without_merits','Extinção sem mérito'],['unknown','Inconclusivo'],['','Não identificado']];
 const binary = [['true','Sim'],['false','Não'],['','Inconclusivo']];
 const costs = [['pending','Pendente'],['paid','Pago'],['suspended','Suspenso'],['waived','Afastado'],['not_applicable','Sem pendência'],['','Inconclusivo']];
 const satisfaction = [['full','Integral'],['partial','Parcial'],['none','Não'],['','Inconclusivo']];
 const reasons = [['pagamento_pendente','Pagamento pendente'],['obrigacao_fazer_pendente','Obrigação de fazer pendente'],['prazo_pendente','Prazo pendente'],['bloqueio_pendente','Bloqueio pendente'],['recurso_pendente','Recurso pendente'],['acordo_pendente','Acordo pendente'],['ausencia_decisao_definitiva','Ausência de decisão definitiva'],['outra_pendencia','Outra pendência']];
-export function ClosingTaskV8({draftKey,busy,error,onSubmit,onSkip}:Props) {
+export function ClosingTaskV8({draftKey,busy,error,onSubmit,onSkip,onPreview}:Props) {
   const [answers,setAnswers]=useQaField<Partial<Record<Field,Value>>>(draftKey,'closing.v8.answers',{});
   const set=(field:Field,value:Value)=>setAnswers(prev=>{
     const next={...prev,[field]:value};
@@ -71,14 +72,14 @@ export function ClosingTaskV8({draftKey,busy,error,onSubmit,onSkip}:Props) {
     ?val('sentence_outcome'):askMerit?val('merits_outcome'):null;
   const favorable=finalMerit==='dismissed_on_merits'||finalMerit==='extinguished_without_merits';
   const irrelevant:Field[]=['dmt','dmo','obf','legal_costs','attorney_fees','costs_status','fees_status','execution_requested','execution_status','obligation_satisfied','payment_required','payment_status','payment_receipt','payment_nature'];
-  const required:Field[]=['sentence_outcome','had_appeal','transit_confirmed','classification','eligible'];
+  const required:Field[]=['sentence_outcome','had_appeal','transit_confirmed'];
   if(val('had_appeal')===true){
     required.push('appeal_outcome');
     if(!noChangeAppeal)required.push('appeal_effect');
     if(effect==='reformed')required.push('reform_scope');
     if(askMerit)required.push('merits_outcome');
   }
-  if(val('transit_confirmed')===true)required.push('final_judgment_on');
+  if(val('transit_confirmed')===true&&!favorable)required.push('final_judgment_on');
   if(!favorable){
     required.push('dmt','dmo','obf','legal_costs','attorney_fees','execution_requested','payment_required');
     if(val('legal_costs')===true)required.push('costs_status');
@@ -86,10 +87,8 @@ export function ClosingTaskV8({draftKey,busy,error,onSubmit,onSkip}:Props) {
     if(val('execution_requested')===true)required.push('execution_status','obligation_satisfied');
     if(val('payment_required')===true)required.push('payment_status','payment_receipt','payment_nature');
   }
-  if(val('eligible')===false)required.push('reason');
-  const conclusion=String(val('conclusion')??'');
-  const ready=required.every(selected)&&/^identificamos\b/i.test(conclusion.trim())&&conclusion.trim().length>12&&!(val('eligible')===true&&val('classification')==='indeterminado')&&(val('eligible')!==false||Boolean(val('reason')));
-  const submit=(event:FormEvent)=>{event.preventDefault();if(!ready||busy)return;const result=Object.fromEntries(fields.map(k=>[k,val(k)])) as Record<Field,Value>;
+  const factsReady=required.every(selected);
+  const buildPayload=()=>{const result=Object.fromEntries(fields.map(k=>[k,val(k)])) as Record<Field,Value>;
     result.merits_outcome=finalMerit;
     result.appeal_outcome=appealOutcome;
     result.appeal_effect=effect;
@@ -101,8 +100,28 @@ export function ClosingTaskV8({draftKey,busy,error,onSubmit,onSkip}:Props) {
     if(result.execution_requested!==true){result.execution_status=null;result.obligation_satisfied=null;}
     if(result.payment_required!==true){result.payment_status=null;result.payment_receipt=null;result.payment_nature=null;}
     if(favorable)irrelevant.forEach(field=>{result[field]=null;});
-    if(result.eligible!==false)result.reason=null;
-    void onSubmit({...result,workflow_version:8});
+    if(favorable)result.final_judgment_on=null;
+    result.classification=null;result.eligible=null;result.reason=null;result.conclusion=null;
+    return {...result,workflow_version:8 as const};
+  };
+  const signature=factsReady?JSON.stringify(buildPayload()):'';
+  const [preview,setPreview]=useState<{signature:string;data:Preview}|null>(null);
+  const [previewError,setPreviewError]=useState('');
+  const [retry,setRetry]=useState(0);
+  const [review,setReview]=useState<{signature:string;agreed:boolean;reason:string}|null>(null);
+  const computed=preview?.signature===signature?preview.data:null;
+  const confirmation=review?.signature===signature?review:null;
+  useEffect(()=>{
+    let active=true;
+    setPreviewError('');
+    if(!signature)return;
+    onPreview(JSON.parse(signature)).then(data=>{if(active)setPreview({signature,data});})
+      .catch((cause:any)=>{if(active)setPreviewError(cause?.message||'Não foi possível calcular o resultado.');});
+    return()=>{active=false;};
+  },[signature,onPreview,retry]);
+  const ready=Boolean(computed&&confirmation&&(confirmation.agreed||confirmation.reason.trim().length>=6));
+  const submit=(event:FormEvent)=>{event.preventDefault();if(!ready||busy||!confirmation)return;
+    void onSubmit({...buildPayload(),classification_agreed:confirmation.agreed,classification_disagreement_reason:confirmation.agreed?null:confirmation.reason.trim()});
   };
   return <TaskForm className="closing-flow closing-v8" progressive draftKey={draftKey} stages={stages} dynamicStages onSubmit={submit}>
     {choice('Sentença','sentence_outcome','Qual foi o resultado da sentença?',merit)}
@@ -119,7 +138,7 @@ export function ClosingTaskV8({draftKey,busy,error,onSubmit,onSkip}:Props) {
     {!favorable&&yes('Condenações e custas','attorney_fees','Há honorários sucumbenciais atribuídos ao banco?')}
     {!favorable&&val('attorney_fees')===true&&choice('Condenações e custas','fees_status','Qual é a situação dos honorários?',costs)}
     {yes('Trânsito em julgado','transit_confirmed','O trânsito em julgado foi confirmado?')}
-    {val('transit_confirmed')===true&&<TaskQuestion key="final_judgment_on" number={String(++number)} stage="Trânsito em julgado" question="Qual é a data do trânsito em julgado?">
+    {val('transit_confirmed')===true&&!favorable&&<TaskQuestion key="final_judgment_on" number={String(++number)} stage="Trânsito em julgado" question="Qual é a data do trânsito em julgado?">
       <div className="closing-v8-date" data-qa-answered={selected('final_judgment_on')}>
         <label className="closing-date-answer"><span>Data</span><input type="date" disabled={busy} value={String(val('final_judgment_on')??'')} onChange={e=>{if(e.target.value)set('final_judgment_on',e.target.value);else setAnswers(prev=>{const next={...prev};delete next.final_judgment_on;return next;});}}/></label>
         <OptionGroup name="transit_date_unknown" disabled={busy} value={selected('final_judgment_on')&&val('final_judgment_on')===null?UNKNOWN:null} onChange={()=>set('final_judgment_on',null)} options={[{value:UNKNOWN,label:'Data não localizada'}]}/>
@@ -132,13 +151,10 @@ export function ClosingTaskV8({draftKey,busy,error,onSubmit,onSkip}:Props) {
     {!favorable&&val('payment_required')===true&&choice('Pagamento','payment_status','Houve pagamento?',satisfaction)}
     {!favorable&&val('payment_required')===true&&yes('Pagamento','payment_receipt','Existe comprovante localizado?')}
     {!favorable&&val('payment_required')===true&&multi('Pagamento','payment_nature','Qual é a natureza do pagamento?',[['condemnation','Condenação'],['agreement','Acordo'],['legal_costs','Custas'],['attorney_fees','Honorários'],['judicial_deposit','Depósito judicial']])}
-    {choice('Conclusão','classification','Qual é a classificação do processo?',[['vitoria','Vitória (inclui extinção)'],['derrota','Derrota'],['derrota_voluntaria','Derrota Voluntária'],['acordo','Acordo'],['indeterminado','Indeterminado']])}
-    {choice('Conclusão','eligible','O processo está apto ao encerramento?',[['true','Apto'],['false','Não apto'],['','Inconclusivo']],true)}
-    {val('eligible')===false&&choice('Conclusão','reason','Qual é o motivo da inaptidão?',reasons)}
-    <TaskQuestion key="conclusion" number={String(++number)} stage="Conclusão" question="Qual é a conclusão da análise?">
-      <label className="closing-disagreement-field"><span>Conclusão</span><textarea disabled={busy} rows={4} maxLength={4000} placeholder="Identificamos..." value={conclusion} onChange={e=>set('conclusion',e.target.value)}/></label>
-      {val('eligible')===true&&val('classification')==='indeterminado'&&<p role="alert" className="closing-inline-note">Uma classificação indeterminada não pode ser marcada como apta. Revise as respostas anteriores.</p>}
-      {conclusion.length>0&&!/^identificamos\b/i.test(conclusion.trim())&&<p className="closing-inline-note">Inicie a conclusão com “Identificamos”.</p>}
+    <TaskQuestion key="computed_conclusion" number={String(++number)} stage="Conclusão" question={computed?computed.conclusion+' Você concorda com essa informação?':'Resultado da análise'}>
+      {computed?<><OptionGroup name="closing-confirmation" disabled={busy} value={confirmation?String(confirmation.agreed):null} options={[{value:'true',label:'Sim, concordo'},{value:'false',label:'Não, discordo'}]} onChange={value=>setReview({signature,agreed:value==='true',reason:''})}/>
+        {confirmation?.agreed===false&&<label className="closing-disagreement-field"><span>Justifique a divergência</span><textarea disabled={busy} rows={4} maxLength={2000} value={confirmation.reason} onChange={e=>setReview({...confirmation,reason:e.target.value})}/></label>}
+        {computed.suggested_reopen_at&&<p className="closing-inline-note">Data sugerida para reanálise: {computed.suggested_reopen_at.split('-').reverse().join('/')}.</p>}</>:previewError?<p role="alert">{previewError} <button type="button" onClick={()=>setRetry(n=>n+1)}>Tentar novamente</button></p>:<p role="status">{factsReady?'Calculando resultado…':'Responda às perguntas anteriores para calcular o resultado.'}</p>}
     </TaskQuestion>
     {error&&<p role="alert">{error}</p>}
     <TaskActionBar busy={busy} ready={ready} onSkip={()=>void onSkip()}/>

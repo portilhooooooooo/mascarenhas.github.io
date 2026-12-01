@@ -177,7 +177,8 @@ export function ClosingRenderer({ api, task, process, draftKey = '', onCompleted
     }
   };
 
-  if(v8) return <ClosingTaskV8 draftKey={draftKey} busy={busy} error={error} onSubmit={submit} onSkip={skip}/>;
+  const previewClosing = useCallback(async (draft: ClosingTaskDraft) => api(`/api/task-processes/${process.id}/encerramento-preview`, {method:'POST',body:JSON.stringify(draft)}),[api,process.id]);
+  if(v8) return <ClosingTaskV8 onPreview={previewClosing} draftKey={draftKey} busy={busy} error={error} onSubmit={submit} onSkip={skip}/>;
   return <ClosingAnalysisFlow
     cnj={process.case_number || 'Processo sem número'}
     draftKey={draftKey}
