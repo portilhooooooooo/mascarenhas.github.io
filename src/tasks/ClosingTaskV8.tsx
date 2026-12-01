@@ -9,7 +9,7 @@ type Field = typeof fields[number];
 export type ClosingTaskDraft = Record<Field, Value> & {workflow_version:8;capture_contract:"judicial.semantic.v2";classification_agreed?:boolean;classification_disagreement_reason?:string|null};
 type Preview = {classification:string;classification_label:string;decision:string;conclusion:string;suggested_reopen_at:string|null};
 type Props = {onPreview:(draft:ClosingTaskDraft)=>Promise<Preview>;draftKey:string;busy:boolean;error:string|null;onSubmit:(draft:ClosingTaskDraft)=>void|Promise<void>;onSkip:()=>void|Promise<void>};
-const merit = [['upheld','Procedente'],['partial','Parcialmente procedente'],['dismissed_on_merits','Improcedente'],['extinguished_without_merits','Extinção sem mérito'],['unknown','Inconclusivo'],['','Não identificado']];
+const merit = [['upheld','Procedente'],['partial','Parcialmente procedente'],['dismissed_on_merits','Improcedente'],['extinguished_without_merits','Extinção sem mérito']];
 const binary = [['true','Sim'],['false','Não'],['','Inconclusivo']];
 const costs = [['paid','Sim'],['pending','Não'],['not_applicable','Não há custas pendentes']];
 const satisfaction = [['full','Integral'],['partial','Parcial'],['none','Não'],['','Inconclusivo']];
@@ -26,8 +26,14 @@ export function ClosingTaskV8({draftKey,busy,error,onSubmit,onSkip,onPreview}:Pr
     }
     return next;
   });
-  const selected=(field:Field)=>Object.prototype.hasOwnProperty.call(answers,field);
-  const val=(field:Field)=>answers[field]??null;
+  const definitiveFields:Field[]=['sentence_outcome','had_appeal','appellant','appeal_outcome','appeal_effect','reform_scope','merits_outcome'];
+  const selected=(field:Field)=>{
+    if(!Object.prototype.hasOwnProperty.call(answers,field))return false;
+    if(!definitiveFields.includes(field))return true;
+    const value=answers[field];
+    return value!==null&&value!==undefined&&value!==''&&value!=='unknown'&&value!=='__unknown'&&(!Array.isArray(value)||(value.length>0&&!value.includes('unknown')&&!value.includes('__unknown')));
+  };
+  const val=(field:Field)=>selected(field)?answers[field]??null:null;
   const stages=['Sentença','Acórdão','Condenações e custas','Trânsito em julgado','Cumprimento','Conclusão'] as const;
   type Stage = typeof stages[number];
   const UNKNOWN='__unknown';
@@ -42,7 +48,7 @@ export function ClosingTaskV8({draftKey,busy,error,onSubmit,onSkip,onPreview}:Pr
   const yes=(stage:Stage,field:Field,question:string)=>choice(stage,field,question,binary,true);
   const multi=(stage:Stage,field:Field,question:string,options:string[][])=>{
     const values=Array.isArray(val(field))?val(field) as string[]:[];
-    const items=[...options,[UNKNOWN,'Não identificado / não se aplica']];
+    const items=stage==='Sentença'||stage==='Acórdão'?options:[...options,[UNKNOWN,'Não identificado / não se aplica']];
     return <TaskQuestion key={field} number={String(++number)} stage={stage} question={question}>
       <div className="closing-v8-multi task-option-grid" data-qa-answered={selected(field)&&((values.length>0)||val(field)===null)}>
         {items.map(([value,label],index)=><label key={value} className="task-option-card">
@@ -129,11 +135,11 @@ export function ClosingTaskV8({draftKey,busy,error,onSubmit,onSkip,onPreview}:Pr
   };
   return <TaskForm className="closing-flow closing-v8" progressive draftKey={draftKey} stages={stages} dynamicStages onSubmit={submit}>
     {choice('Sentença','sentence_outcome','Qual foi o resultado da sentença?',merit)}
-    {yes('Acórdão','had_appeal','Houve interposição de recurso?')}
-    {val('had_appeal')===true&&choice('Acórdão','appellant','Quem interpôs o recurso?',[['bank','Banco'],['claimant','Parte autora'],['other','Outro'],['unknown','Inconclusivo']])}
-    {val('had_appeal')===true&&choice('Acórdão','appeal_outcome','Qual foi o resultado do recurso?',[['granted','Provido'],['partial','Parcialmente provido'],['denied','Desprovido'],['not_heard','Não conhecido'],['denied_official_change','Desprovido, com alteração expressa de ofício'],['not_heard_official_change','Não conhecido, com alteração expressa de ofício'],['unknown','Inconclusivo'],['','Não identificado']])}
-    {val('had_appeal')===true&&selected('appeal_outcome')&&!noChangeAppeal&&choice('Acórdão','appeal_effect','Qual foi o efeito do acórdão sobre a sentença?',[['maintained','Mantida'],['reformed','Reformada'],['annulled','Anulada'],['unknown','Inconclusivo']])}
-    {val('had_appeal')===true&&effect==='reformed'&&multi('Acórdão','reform_scope','Quais pontos foram reformados?',[['merits','Mérito'],['material_damages','DMT'],['moral_damages','DMO'],['specific_performance','OBF'],['award_amount','Valor'],['restitution_mode','Restituição'],['attorney_fees','Honorários'],['legal_costs','Custas'],['legal_aid','Justiça gratuita'],['interest_and_adjustment','Juros e correção'],['procedural','Processual'],['unknown','Inconclusivo']])}
+    {choice('Acórdão','had_appeal','Houve interposição de recurso?',binary.filter(([value])=>value!==''),true)}
+    {val('had_appeal')===true&&choice('Acórdão','appellant','Quem interpôs o recurso?',[['bank','Banco'],['claimant','Parte autora'],['other','Outro']])}
+    {val('had_appeal')===true&&choice('Acórdão','appeal_outcome','Qual foi o resultado do recurso?',[['granted','Provido'],['partial','Parcialmente provido'],['denied','Desprovido'],['not_heard','Não conhecido'],['denied_official_change','Desprovido, com alteração expressa de ofício'],['not_heard_official_change','Não conhecido, com alteração expressa de ofício']])}
+    {val('had_appeal')===true&&selected('appeal_outcome')&&!noChangeAppeal&&choice('Acórdão','appeal_effect','Qual foi o efeito do acórdão sobre a sentença?',[['maintained','Mantida'],['reformed','Reformada'],['annulled','Anulada']])}
+    {val('had_appeal')===true&&effect==='reformed'&&multi('Acórdão','reform_scope','Quais pontos foram reformados?',[['merits','Mérito'],['material_damages','DMT'],['moral_damages','DMO'],['specific_performance','OBF'],['award_amount','Valor'],['restitution_mode','Restituição'],['attorney_fees','Honorários'],['legal_costs','Custas'],['legal_aid','Justiça gratuita'],['interest_and_adjustment','Juros e correção'],['procedural','Processual']])}
     {askMerit&&choice('Acórdão','merits_outcome','Qual foi o novo resultado do mérito após a reforma?',merit)}
     {adverse&&yes('Condenações e custas','dmt','Há condenação vigente em danos materiais (DMT)?')}
     {adverse&&yes('Condenações e custas','dmo','Há condenação vigente em danos morais (DMO)?')}
