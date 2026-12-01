@@ -254,3 +254,39 @@ html[data-mba-theme="lua"] .app-shell > .main-area > .topbar {
 .app-shell .sidebar .bo-nav-icon .bo-accent-1 { stop-color: var(--bo-accent-1, #959F9A); }
 .app-shell .sidebar .bo-nav-icon .bo-shine-0 { stop-color: var(--bo-shine-0, #DDE2DF); }
 .app-shell .sidebar .bo-nav-icon .bo-shine-1 { stop-color: var(--bo-shine-1, #C0C9C3); }
+
+/* Soft-depth typography — restrained optical relief, aligned with sidebar-icons.
+   Keep the existing font, sizing, colors and layout; never blur the glyphs. */
+.app-shell > .sidebar {
+  --bo-text-depth: 0 -.35px .25px rgb(221 226 223 / 10%), 0 .65px 1px rgb(0 0 0 / 32%);
+  --bo-text-depth-emphasis: 0 -.4px .3px rgb(255 245 236 / 16%), 0 .8px 1px rgb(0 0 0 / 40%);
+  --bo-text-depth-muted: 0 .5px .75px rgb(0 0 0 / 25%);
+}
+.app-shell .sidebar .main-nav .nav-item > span,
+.app-shell .sidebar .sidebar-bottom .sidebar-users-button > span,
+.app-shell .sidebar .sidebar-bottom .sidebar-logout > span {
+  text-shadow: var(--bo-text-depth);
+}
+.app-shell .sidebar .brand .brand-word,
+.app-shell .sidebar .main-nav .nav-item.active > span,
+.app-shell .sidebar .main-nav .nav-item[aria-current="page"] > span,
+.app-shell .sidebar .sidebar-bottom .sidebar-users-button.active > span,
+.app-shell .sidebar .sidebar-portfolio-trigger .sidebar-portfolio-active-name {
+  text-shadow: var(--bo-text-depth-emphasis);
+}
+.app-shell .sidebar .sidebar-portfolio-heading,
+.app-shell .sidebar .main-nav .nav-item .nav-badge {
+  text-shadow: var(--bo-text-depth-muted);
+}
+.app-shell .sidebar .main-nav .nav-item:disabled > span,
+.app-shell .sidebar .sidebar-bottom .sidebar-users-button:disabled > span {
+  text-shadow: none;
+}
+/* Retain native high-contrast text rendering. */
+@media (forced-colors: active) {
+  .app-shell > .sidebar {
+    --bo-text-depth: none;
+    --bo-text-depth-emphasis: none;
+    --bo-text-depth-muted: none;
+  }
+}
