@@ -67,10 +67,11 @@ export function ClosingTaskV8({draftKey,busy,error,onSubmit,onSkip,onPreview,onT
   };
   // Derive only from answers given by the analyst, never from classifier data.
   const appealChoice=val('appeal_outcome');
+  const pendingAppeal=val('had_appeal')===true&&appealChoice==='no_acordao';
   const officialChange=appealChoice==='denied_official_change'||appealChoice==='not_heard_official_change';
-  const appealOutcome=officialChange?String(appealChoice).replace('_official_change',''):appealChoice;
+  const appealOutcome=pendingAppeal?null:officialChange?String(appealChoice).replace('_official_change',''):appealChoice;
   const noChangeAppeal=val('had_appeal')===true&&!officialChange&&(appealOutcome==='denied'||appealOutcome==='not_heard');
-  const effect=noChangeAppeal?'maintained':val('appeal_effect');
+  const effect=pendingAppeal?null:noChangeAppeal?'maintained':val('appeal_effect');
   const fullExtinctionReform=val('had_appeal')===true&&effect==='reformed'&&val('sentence_outcome')==='extinguished_without_merits';
   const scopes=fullExtinctionReform?['merits']:val('reform_scope');
   const ancillary=['award_amount','restitution_mode','attorney_fees','legal_costs','legal_aid','interest_and_adjustment'];
@@ -80,17 +81,18 @@ export function ClosingTaskV8({draftKey,busy,error,onSubmit,onSkip,onPreview,onT
     ?val('sentence_outcome'):askMerit?val('merits_outcome'):null;
   const favorable=finalMerit==='dismissed_on_merits'||finalMerit==='extinguished_without_merits';
   const irrelevant:Field[]=['dmt','dmo','obf','legal_costs','attorney_fees','costs_status','fees_status','execution_requested','execution_status','obligation_satisfied','payment_required','payment_status','payment_receipt','payment_nature'];
-  const required:Field[]=['sentence_outcome','had_appeal','transit_confirmed'];
+  const required:Field[]=['sentence_outcome','had_appeal'];
+  if(!pendingAppeal)required.push('transit_confirmed');
   if(val('had_appeal')===true){
     required.push('appellant','appeal_outcome');
-    if(!noChangeAppeal)required.push('appeal_effect');
+    if(!noChangeAppeal&&!pendingAppeal)required.push('appeal_effect');
     if(effect==='reformed'&&!fullExtinctionReform)required.push('reform_scope');
     if(askMerit)required.push('merits_outcome');
   }
   const adverse=finalMerit==='upheld'||finalMerit==='partial';
   const postTransit=adverse&&val('transit_confirmed')===true;
   if(adverse)required.push('dmt','dmo','obf');
-  if(val('transit_confirmed')===true)required.push('final_judgment_on');
+  if(!pendingAppeal&&val('transit_confirmed')===true)required.push('final_judgment_on');
   if(postTransit){
     required.push('costs_status','execution_requested');
     if(val('execution_requested')===true)required.push('execution_status');
@@ -101,6 +103,7 @@ export function ClosingTaskV8({draftKey,busy,error,onSubmit,onSkip,onPreview,onT
     result.merits_outcome=finalMerit;
     result.appeal_outcome=appealOutcome;
     result.appeal_effect=effect;
+    if(pendingAppeal){result.transit_confirmed=false;result.final_judgment_on=null;}
     if(result.had_appeal!==true){result.appeal_outcome=null;result.appeal_effect=null;}
     if(result.appeal_effect!=='reformed')result.reform_scope=null;
     else if(fullExtinctionReform)result.reform_scope=['merits'];
@@ -145,15 +148,15 @@ export function ClosingTaskV8({draftKey,busy,error,onSubmit,onSkip,onPreview,onT
     {choice('Sentença','sentence_outcome','Qual foi o resultado da sentença?',merit)}
     {choice('Acórdão','had_appeal','Houve interposição de recurso?',binary.filter(([value])=>value!==''),true)}
     {val('had_appeal')===true&&choice('Acórdão','appellant','Quem interpôs o recurso?',[['bank','Banco'],['claimant','Parte autora'],['other','Outro']])}
-    {val('had_appeal')===true&&choice('Acórdão','appeal_outcome','Qual foi o resultado do recurso?',[['granted','Provido'],['partial','Parcialmente provido'],['denied','Desprovido'],['not_heard','Não conhecido'],['denied_official_change','Desprovido, com alteração expressa de ofício'],['not_heard_official_change','Não conhecido, com alteração expressa de ofício']])}
-    {val('had_appeal')===true&&selected('appeal_outcome')&&!noChangeAppeal&&choice('Acórdão','appeal_effect','Qual foi o efeito do acórdão sobre a sentença?',[['maintained','Mantida'],['reformed','Reformada'],['annulled','Anulada']])}
+    {val('had_appeal')===true&&choice('Acórdão','appeal_outcome','Qual foi o resultado do recurso?',[['no_acordao','Sem acórdão'],['granted','Provido'],['partial','Parcialmente provido'],['denied','Desprovido'],['not_heard','Não conhecido'],['denied_official_change','Desprovido, com alteração expressa de ofício'],['not_heard_official_change','Não conhecido, com alteração expressa de ofício']])}
+    {val('had_appeal')===true&&selected('appeal_outcome')&&!noChangeAppeal&&!pendingAppeal&&choice('Acórdão','appeal_effect','Qual foi o efeito do acórdão sobre a sentença?',[['maintained','Mantida'],['reformed','Reformada'],['annulled','Anulada']])}
     {val('had_appeal')===true&&effect==='reformed'&&!fullExtinctionReform&&multi('Acórdão','reform_scope','Quais pontos foram reformados?',[['merits','Mérito'],['material_damages','DMT'],['moral_damages','DMO'],['specific_performance','OBF'],['award_amount','Valor'],['restitution_mode','Restituição'],['attorney_fees','Honorários'],['legal_costs','Custas'],['legal_aid','Justiça gratuita'],['interest_and_adjustment','Juros e correção'],['procedural','Processual']])}
     {askMerit&&choice('Acórdão','merits_outcome','Qual foi o novo resultado do mérito após a reforma?',merit)}
     {adverse&&yes('Condenações e custas','dmt','Há condenação vigente em danos materiais (DMT)?')}
     {adverse&&yes('Condenações e custas','dmo','Há condenação vigente em danos morais (DMO)?')}
     {adverse&&yes('Condenações e custas','obf','Há obrigação de fazer com impacto financeiro ao banco?')}
-    {yes('Trânsito em julgado','transit_confirmed','O trânsito em julgado foi confirmado?')}
-    {val('transit_confirmed')===true&&<TaskQuestion key="final_judgment_on" number={String(++number)} stage="Trânsito em julgado" question="Qual é a data do trânsito em julgado?">
+    {!pendingAppeal&&yes('Trânsito em julgado','transit_confirmed','O trânsito em julgado foi confirmado?')}
+    {!pendingAppeal&&val('transit_confirmed')===true&&<TaskQuestion key="final_judgment_on" number={String(++number)} stage="Trânsito em julgado" question="Qual é a data do trânsito em julgado?">
       <div className="closing-v8-date" data-qa-answered={selected('final_judgment_on')}>
         <label className="closing-date-answer"><span>Data</span><input type="date" disabled={busy} value={String(val('final_judgment_on')??'')} onChange={e=>{if(e.target.value)set('final_judgment_on',e.target.value);else setAnswers(prev=>{const next={...prev};delete next.final_judgment_on;return next;});}}/></label>
         <OptionGroup name="transit_date_unknown" disabled={busy} value={selected('final_judgment_on')&&val('final_judgment_on')===null?UNKNOWN:null} onChange={()=>set('final_judgment_on',null)} options={[{value:UNKNOWN,label:'Data não localizada'}]}/>
