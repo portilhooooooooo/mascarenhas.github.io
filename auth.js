@@ -490,6 +490,7 @@
       const unauthorizedProfile = error?.status === 403 && error?.code === 'PROFILE_NOT_AUTHORIZED';
 
       if (invalidSession || unauthorizedProfile) {
+        if(unauthorizedProfile)window.dispatchEvent(new Event('mba:access-revoked'));
         publishLoginState({status:unauthorizedProfile ? 'forbidden' : 'expired_or_revoked'});
         window.dispatchEvent(new Event('mba:logged-out'));
         clearStoredToken();
@@ -597,6 +598,7 @@
       clearOAuthFlow();
       moduleActivationAt.clear();
       window.MBA_CURRENT_USER = null;
+      window.dispatchEvent(new Event('mba:explicit-logout'));
       setAuthState(false);
       window.dispatchEvent(new Event('mba:logged-out'));
     }

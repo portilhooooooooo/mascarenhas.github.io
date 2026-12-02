@@ -208,6 +208,7 @@
       // Keep profile revocation as a separate, identity-wide signal.
       if (!telemetryOnly && !stagingRead && response.status === 403 && path !== '/api/me' && tokenBeforeRequest
         && data?.code === 'PROFILE_NOT_AUTHORIZED') {
+        window.dispatchEvent(new Event('mba:access-revoked'));
         window.MBA_CURRENT_USER = null;
         window.dispatchEvent(new Event('mba:logged-out'));
         window.dispatchEvent(new Event('mba:authorization-invalidated'));
@@ -286,12 +287,13 @@
 
   for (const event of ['mba:logged-out','mba:session-expired','mba:portfolio-changed','mba:profile-ready','mba:authenticated','mba:authorization-invalidated']) window.addEventListener(event, () => { authorizationEpoch+=1; userDetailCache.clear(); taskProcessCache.clear(); processToTask.clear(); inFlightGets.clear(); });
 
-  for(const event of ['mba:logged-out','mba:session-expired','mba:portfolio-changed'])window.addEventListener(event,clearWriteIntents);
+  for(const event of ['mba:explicit-logout','mba:access-revoked','mba:portfolio-changed'])window.addEventListener(event,clearWriteIntents);
   let writeScope=null;
   for(const event of ['mba:profile-ready','mba:authenticated'])window.addEventListener(event,()=>{
     const user=window.MBA_CURRENT_USER;
     const next=user?JSON.stringify([user.id,getPortfolioId(),user.role,user.authorization_version,Object.entries(user.permissions||{}).sort()]):null;
-    if((writeScope&&next!==writeScope)||user?.permissions?.['tasks.execute']!==true)clearWriteIntents();
+    if(!user?.id)return;
+    if((writeScope&&next!==writeScope)||user.permissions?.['tasks.execute']!==true)clearWriteIntents();
     const own=writeIntentPrefix+user?.id+':'+getPortfolioId()+':';
     try{for(const key of Object.keys(sessionStorage))if(key.startsWith(writeIntentPrefix)&&!key.startsWith(own))sessionStorage.removeItem(key);}catch{}
     writeScope=next;

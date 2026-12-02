@@ -1,0 +1,63 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {webcrypto} from 'node:crypto';
+import vm from 'node:vm';
+import ts from 'typescript';
+function storage(){
+  const x={};
+  Object.defineProperties(x,{getItem:{value:k=>Object.hasOwn(x,k)?x[k]:null},setItem:{value:(k,v)=>{x[k]=String(v)}},removeItem:{value:k=>delete x[k]}});
+  return x;
+}
+const localStorage=storage(),sessionStorage=storage(),window=new EventTarget(),document=new EventTarget();
+let user='actor-a',wallet='agibank_mba',generation='1',time=0;
+Object.defineProperty(window,'MBA_CURRENT_USER',{get:()=>user?{id:user,permissions:{'tasks.view':true,'tasks.execute':true}}:null});
+Object.defineProperty(window,'MBA_SESSION_GENERATION',{get:()=>generation});
+window.MBA_API={getPortfolioId:()=>wallet};
+window.setInterval=()=>1;window.clearInterval=()=>{};
+document.getElementById=()=>({classList:{contains:()=>true}});
+document.hidden=false;
+const common={window,document,localStorage,sessionStorage,crypto:webcrypto,performance:{now:()=>time},MutationObserver:class{observe(){}disconnect(){}}};
+function load(file,react){
+  const source=readFileSync(new URL('../src/tasks/'+file,import.meta.url),'utf8');
+  const {outputText}=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}});
+  const exports={};vm.runInNewContext(outputText,{...common,exports,require:()=>react});return exports;
+}
+const react={useState:init=>[typeof init==='function'?init():init,()=>{}],useEffect:fn=>fn()};
+const drafts=load('qaDraft.ts',react);
+const key='mba-qa-v2:actor-a:agibank_mba:task:process',field='closing.v8.semantic.answers';
+drafts.useQaField(key,field,{sentence_outcome:'upheld',had_appeal:false,reason:'FREE TEXT DO NOT STORE'});
+assert.ok(sessionStorage.getItem(key));
+assert.ok(localStorage.getItem('mba-qa-recovery:'+key));
+assert.ok(!localStorage.getItem('mba-qa-recovery:'+key).includes('FREE TEXT'));
+user=null;window.dispatchEvent(new Event('mba:session-expired'));
+assert.ok(sessionStorage.getItem(key),'expired session must preserve draft');
+sessionStorage.removeItem(key); // closed/reloaded tab
+user='actor-a';generation='2';window.dispatchEvent(new Event('mba:authenticated'));
+assert.equal(drafts.useQaField(key,field,{})[0].sentence_outcome,'upheld');
+wallet='agibank_enter';assert.equal(Object.keys(drafts.useQaField(key,field,{})[0]).length,0);
+wallet='agibank_mba';drafts.clearQaDraft(key);assert.equal(localStorage.getItem('mba-qa-recovery:'+key),null);
+drafts.useQaField(key,field,{sentence_outcome:'partial'});
+user='actor-b';window.dispatchEvent(new Event('mba:authenticated'));
+assert.equal(localStorage.getItem('mba-qa-recovery:'+key),null);
+user='actor-a';window.dispatchEvent(new Event('mba:authenticated'));
+drafts.useQaField(key,field,{sentence_outcome:'partial'});
+window.dispatchEvent(new Event('mba:explicit-logout'));assert.equal(localStorage.getItem('mba-qa-recovery:'+key),null);
+const telemetry=load('taskTelemetry.ts',{});
+let attempts=0;
+const old=telemetry.createTaskTelemetry(async()=>{attempts++;throw Object.assign(Error('offline'),{status:503})},'process-a');
+old.record('analysis_submit_requested');
+for(let i=0;i<6;i++)await old.flush();
+assert.equal(attempts,6);
+const keys=Object.keys(localStorage).filter(k=>k.startsWith('mba-task-telemetry-v2:'));
+assert.equal(keys.length,1);
+const queued=JSON.parse(localStorage.getItem(keys[0]));
+assert.ok(queued.events.some(e=>e.event_type==='analysis_submit_requested'));
+user=null;window.dispatchEvent(new Event('mba:session-expired'));await old.flush();
+user='actor-a';generation='3';window.dispatchEvent(new Event('mba:authenticated'));
+const sent=[];
+const fresh=telemetry.createTaskTelemetry(async(p,o)=>{sent.push([p,JSON.parse(o.body)]);},'process-b');
+fresh.attach();
+await new Promise(resolve=>setTimeout(resolve,0));
+assert.ok(sent.some(([p,b])=>p.endsWith('process-a/telemetry')&&b.events.some(e=>e.event_id===queued.events[0].event_id)));
+assert.equal(localStorage.getItem(keys[0]),null);
+console.log('PASS: scoped draft recovery, session reset, explicit logout, six transient telemetry failures and recovery with original event IDs.');

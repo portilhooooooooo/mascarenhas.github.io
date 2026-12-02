@@ -155,6 +155,9 @@ export function ClosingRenderer({ api, task, process, draftKey = '', onCompleted
         method: 'POST',
         body: JSON.stringify(draft),
       });
+      if(v8 && String(saved?.task_process_id||'')!==String(process.id)) {
+        throw new Error('Salvamento não confirmado. Suas respostas foram preservadas; consulte a tarefa antes de reenviar.');
+      }
       telemetry?.record('analysis_completed');
       void telemetry?.flush();
       clearQaDraft(draftKey);
