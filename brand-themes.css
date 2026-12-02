@@ -447,7 +447,7 @@ html[data-mba-theme="lua"] .app-shell .operacao-metabase-shell {
 }
 html[data-mba-theme="lua"] .app-shell .gestao-metabase-loading,
 html[data-mba-theme="lua"] .app-shell .operacao-metabase-loading {
-  background:rgba(30,30,32,.88) !important;
+  background:#29292c !important;
   color:#d6a184 !important;
 }
 html[data-mba-theme="lua"] .app-shell .gestao-metabase-state,

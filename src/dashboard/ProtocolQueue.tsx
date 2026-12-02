@@ -1,4 +1,5 @@
 import {SelectMenu} from './SelectMenu';
+import { MbaLoader } from './MbaLoader';
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {AlertTriangle,CheckCircle2,ChevronLeft,ChevronRight,Clock3,ExternalLink,FileCheck2,Files,LoaderCircle,RotateCcw,Search} from 'lucide-react';
 import {protocolDetail,protocolStage} from './protocoloPresentation';
@@ -262,7 +263,7 @@ return (
           </tr></thead>
           <tbody>
             {!loading && visibleItems.length === 0 && <tr><td colSpan={6}><div className="protocolos-empty"><FileCheck2 size={22}/><strong>Nenhum registro nesta visão</strong><span>Ajuste o filtro ou aguarde a próxima atualização.</span></div></td></tr>}
-            {loading && <tr><td colSpan={6}><div className="protocolos-empty"><LoaderCircle className="spin" size={22}/><strong>Carregando protocolos</strong><span>Consultando o estado atual do agente.</span></div></td></tr>}
+            {loading && <tr><td colSpan={6}><MbaLoader label="Carregando protocolos" detail="Consultando o estado atual do agente."/></td></tr>}
             {!loading && pagedItems.map(item => <tr key={item.id}>
               {isErrors && <td className="protocolos-select-cell">
                 <input

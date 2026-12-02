@@ -1,4 +1,5 @@
-import { LoaderCircle, RefreshCw } from 'lucide-react';
+import { RefreshCw } from 'lucide-react';
+import { MbaLoader } from './MbaLoader';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 type EmbedConfig = {
@@ -66,13 +67,12 @@ export function MetabaseControladoriaEmbed() {
 
   if (!url) {
     return <div className="controladoria-metabase-state">
-      <LoaderCircle className="spin" size={22}/>
-      <strong>Carregando indicadores</strong>
+      <MbaLoader label="Carregando indicadores" detail="Preparando o painel da Controladoria."/>
     </div>;
   }
 
   return <div className="controladoria-metabase-view">
-    {loading && <div className="controladoria-metabase-loading"><LoaderCircle className="spin" size={20}/></div>}
+    {loading && <MbaLoader variant="overlay" className="controladoria-metabase-loading" label="Carregando indicadores"/>}
     <iframe
       className="controladoria-metabase-frame"
       src={url}

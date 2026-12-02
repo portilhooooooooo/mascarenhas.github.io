@@ -1,4 +1,5 @@
 import {SelectMenu} from './SelectMenu';
+import { MbaLoader } from './MbaLoader';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, Clock3, Download, FileSpreadsheet, FileText, LoaderCircle, RefreshCcw, Search, UploadCloud, X} from 'lucide-react';
 import {
@@ -140,7 +141,7 @@ export function OperacaoLiminarPage() {
         <table className="protocolos-table-react operacao-liminar-table">
           <thead><tr><th>Processo</th><th>Classificação</th><th>Histórico</th><th>Fonte</th><th>Evidência encontrada</th></tr></thead>
           <tbody>
-            {loading?<tr><td colSpan={5}><div className="protocolos-empty"><LoaderCircle className="spin" size={20}/><strong>Consultando base</strong></div></td></tr>:null}
+            {loading?<tr><td colSpan={5}><MbaLoader label="Consultando base"/></td></tr>:null}
             {!loading&&!list.rows.length?<tr><td colSpan={5}><div className="protocolos-empty"><Clock3 size={20}/><strong>Nenhum resultado</strong><span>Importe uma planilha ou altere os filtros.</span></div></td></tr>:null}
             {!loading&&list.rows.map(row=><tr key={row.id}>
               <td><strong className="protocolos-cnj">{row.cnj}</strong></td>

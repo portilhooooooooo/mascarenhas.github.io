@@ -2,7 +2,7 @@
 .operacao-metabase-shell{position:relative;width:100%;min-height:760px;overflow:hidden;border:1px solid var(--mba-border,#e3eaf2);border-radius:8px;background:var(--mba-surface,#fff);color:var(--mba-text,#0f1f3d)}
 .operacao-metabase-mount{width:100%;min-height:760px}
 .operacao-metabase-mount metabase-dashboard{display:block;width:100%;min-height:760px}
-.operacao-metabase-loading{position:absolute;inset:0;z-index:2;display:grid;place-items:center;background:#ffffffb8;color:var(--mba-blue,#142b67);pointer-events:none}
+.operacao-metabase-loading{position:absolute;inset:0;z-index:2;display:grid;place-items:center;background:var(--mba-surface,#fff);color:var(--mba-blue,#142b67);pointer-events:none}
 .operacao-metabase-state{min-height:520px;display:grid;place-items:center;align-content:center;gap:8px;padding:24px;color:var(--mba-text-2,#52647d);text-align:center}
 .operacao-metabase-state strong{color:var(--mba-text,#0f1f3d);font-size:13px}
 .operacao-metabase-state span{max-width:520px;font-size:11.5px}
