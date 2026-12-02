@@ -1,5 +1,4 @@
 import {BackofficeRead,readSource} from '../v3/backoffice';
-import { MbaLoader } from './MbaLoader';
 import {SelectMenu} from './SelectMenu';
 import {createPortal} from 'react-dom';
 import './operacao.css';
@@ -226,7 +225,7 @@ function PagamentosQueue({summary,items,loading}:{summary:PagamentoOperacaoSumma
       <table className="protocolos-table-react operacao-pagamentos-table">
         <thead><tr><th>Processo / Pasta</th><th>Status</th><th>Base pagamentos</th><th>Provisão Benner</th><th>Comprovante</th><th>Atualização</th></tr></thead>
         <tbody>
-          {loading?<tr><td colSpan={6}><MbaLoader label="Carregando pagamentos" detail="Consultando o snapshot operacional."/></td></tr>:null}
+          {loading?<tr><td colSpan={6}><div className="protocolos-empty"><LoaderCircle className="spin" size={22}/><strong>Carregando pagamentos</strong><span>Consultando o snapshot operacional.</span></div></td></tr>:null}
           {!loading && visible.length===0?<tr><td colSpan={6}><div className="protocolos-empty"><CircleDollarSign size={22}/><strong>Nenhum registro nesta visão</strong><span>Importe uma base ou ajuste os filtros.</span></div></td></tr>:null}
           {!loading && pageRows.map(item=><tr key={item.id}>
             <td><strong className="protocolos-cnj">{item.processo||item.pasta||'—'}</strong><small>{item.processo&&item.pasta?'Pasta '+item.pasta:item.processo?'Sem pasta informada':'Sem processo informado'}</small>{item.automation_message?<small className={item.status_operacional==='ACAO_NECESSARIA'?'operacao-danger-copy':''} title={item.automation_message}>{item.automation_message}</small>:null}</td>

@@ -1,5 +1,5 @@
+import { LoaderCircle } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
-import { MbaLoader } from './MbaLoader';
 
 type EmbedConfig = {
   jwt: string;
@@ -47,7 +47,11 @@ export function MetabaseProtocolosEmbed() {
   }, [load]);
 
   if (loading && !src) {
-    return <MbaLoader label="Carregando protocolos" detail="Atualizando a visão de acompanhamento."/>;
+    return <div className="protocolos-empty">
+      <LoaderCircle className="spin" size={22}/>
+      <strong>Carregando protocolos</strong>
+      <span>Atualizando a visão de acompanhamento.</span>
+    </div>;
   }
 
   if (error || !src) {

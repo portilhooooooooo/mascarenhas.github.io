@@ -1,5 +1,4 @@
 import {SelectMenu} from './SelectMenu';
-import { MbaLoader } from './MbaLoader';
 import {DataJudEvidencePanel} from './DataJudEvidencePanel';
 import {useCallback, useEffect, useMemo, useState} from 'react';
 import {AlertTriangle, ChevronLeft, ChevronRight, Clock3, Download, LoaderCircle, RefreshCcw, Search, Send} from 'lucide-react';
@@ -221,7 +220,7 @@ export function OperacaoEncerramentosPage() {
         <table className="protocolos-table-react operacao-encerramentos-table">
           <thead><tr>{isActionTab?<th><input type="checkbox" aria-label="Selecionar elegíveis" checked={rows.some(eligible)&&rows.filter(eligible).every(row=>selected[row.cnj])} onChange={event=>setSelected(Object.fromEntries(rows.filter(eligible).map(row=>[row.cnj,event.target.checked])))}/></th>:null}<th>Processo / Pasta</th><th>Indício DataJud</th><th>Validação humana</th><th>Observações</th><th>Andamento</th><th>Tem motivo derrota?</th><th>Benner</th><th>Atualização</th></tr></thead>
           <tbody>
-            {loading?<tr><td colSpan={isActionTab?9:8}><MbaLoader label="Carregando Encerramentos"/></td></tr>:null}
+            {loading?<tr><td colSpan={isActionTab?9:8}><div className="protocolos-empty"><LoaderCircle className="spin" size={20}/><strong>Carregando Encerramentos</strong></div></td></tr>:null}
             {!loading&&!rows.length?<tr><td colSpan={isActionTab?9:8}><div className="protocolos-empty"><Clock3 size={20}/><strong>Nenhum processo neste status</strong><span>Confira os filtros ou aguarde a atualização do backend.</span></div></td></tr>:null}
             {!loading&&rows.map(row=>{
               const canSelect=Boolean(eligible(row));

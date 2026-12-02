@@ -1,5 +1,4 @@
-import { RefreshCw } from 'lucide-react';
-import { MbaLoader } from './MbaLoader';
+import { LoaderCircle, RefreshCw } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ensureMetabaseEmbedScript, normalizeMetabaseInstanceUrl } from './metabaseEmbedRuntime';
 
@@ -60,6 +59,6 @@ export function MetabaseGestaoEmbed() {
       <button type="button" onClick={() => void load()}><RefreshCw size={14}/>Tentar novamente</button>
     </div> : null}
     <div ref={mountRef} className="gestao-metabase-mount" />
-    {loading && !hasContent && !error ? <MbaLoader variant="overlay" className="gestao-metabase-loading" label="Carregando indicadores"/> : null}
+    {loading && !hasContent && !error ? <div className="gestao-metabase-loading"><LoaderCircle className="spin" size={20}/></div> : null}
   </section>;
 }

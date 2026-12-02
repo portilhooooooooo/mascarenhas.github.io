@@ -1,5 +1,4 @@
 import { FormEvent, useEffect, useMemo, useState } from 'react';
-import { MbaLoader } from './MbaLoader';
 import { SelectMenu } from './SelectMenu';
 import {
   BadgeCheck,
@@ -360,7 +359,7 @@ export function UsersPage() {
 
           <div className="users-list">
             {loading ? (
-              <MbaLoader label="Carregando usuários"/>
+              <div className="users-state"><LoaderCircle className="spinning" /><strong>Carregando usuários</strong></div>
             ) : filtered.length ? filtered.map(user => {
               const state = statusOf(user);
               const count = Object.values(permissionMap(user)).filter(Boolean).length;
