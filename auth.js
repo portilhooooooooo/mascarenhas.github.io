@@ -11,12 +11,12 @@
   // stale and is discarded instead of blocking or racing the newer attempt.
   const oauthAttemptKey = 'mba_oauth_attempt';
   const oauthCurrentAttemptKey = 'mba_oauth_current_attempt';
-  // One random institutional scene per new login or explicit portfolio change.
-  // Last displayed scene is tracked to avoid back-to-back repetition, not to cycle.
+  // Full-screen loading on a new Microsoft sign-in or a deliberate portfolio change.
+  // The portfolio label is optional and only personalizes the status line.
   const institutionalSwitchKey = 'mba-institutional-portfolio-switch-v1';
-  const institutionalLastSceneKey = 'mba-institutional-last-scene-v1';
-  const INSTITUTIONAL_LOGIN_MS = 6000;
-  const INSTITUTIONAL_PORTFOLIO_MS = 3000;
+  const institutionalSwitchLabelKey = 'mba-institutional-portfolio-label-v1';
+  const INSTITUTIONAL_LOGIN_MS = 2400;
+  const INSTITUTIONAL_PORTFOLIO_MS = 1600;
   const institutionalPortfolioSwitch = (() => {
     try {
       const requested = sessionStorage.getItem(institutionalSwitchKey) === '1';
@@ -24,33 +24,15 @@
       return requested;
     } catch (_) { return false; }
   })();
-  const institutionalRandomIndex = max => {
-    if (max <= 1) return 0;
+  const institutionalPortfolioLabel = (() => {
     try {
-      const value = new Uint32Array(1);
-      window.crypto.getRandomValues(value);
-      return value[0] % max;
-    } catch (_) {
-      return Math.floor(Math.random() * max);
-    }
-  };
-  const institutionalScene = (() => {
-    let previous = -1;
-    try {
-      const raw = localStorage.getItem(institutionalLastSceneKey);
-      const parsed = raw === null ? -1 : Number(raw);
-      if (Number.isInteger(parsed) && parsed >= 0 && parsed < 4) previous = parsed;
-    } catch (_) { /* Fallback without browser storage. */ }
-    const choices = [0, 1, 2, 3].filter(index => index !== previous);
-    return choices[institutionalRandomIndex(choices.length)];
+      const label = sessionStorage.getItem(institutionalSwitchLabelKey);
+      sessionStorage.removeItem(institutionalSwitchLabelKey);
+      return institutionalPortfolioSwitch && label ? label.slice(0, 80) : '';
+    } catch (_) { return ''; }
   })();
-  // Read by the React overlay so the selected scene stays stable during OAuth.
-  window.MBA_INSTITUTIONAL_LOGIN_SCENE = institutionalScene;
-  window.MBA_INSTITUTIONAL_LOGIN_OFFICE_START = institutionalRandomIndex(6);
-  const rememberInstitutionalScene = () => {
-    try { localStorage.setItem(institutionalLastSceneKey, String(institutionalScene)); }
-    catch (_) { /* Storage restrictions must not prevent sign-in. */ }
-  };
+  // Read by the React overlay before it mounts.
+  window.MBA_INSTITUTIONAL_LOADING = { portfolioSwitch: institutionalPortfolioSwitch, portfolioLabel: institutionalPortfolioLabel };
   const moduleActivationAt = new Map();
   const MODULE_REVALIDATE_MS = 30000;
   let microsoftLoginInFlight = false;
@@ -463,14 +445,13 @@
       }
 
       if (getStoredToken()) {
-        // Display a random message on new Microsoft sign-in or a deliberate
+        // Show the loading screen on a new Microsoft sign-in or a deliberate
         // portfolio change. A normal F5, background revalidation or failed login
-        // must not impose the six-second welcome.
+        // must not impose it.
         const showInstitutionalWelcome = Boolean(code || institutionalPortfolioSwitch);
         if (showInstitutionalWelcome) document.body.classList.add('mba-auth-transition-hold');
         await loadProfileWithRetry(deadline, maxAttempts, retryBudget);
         if (showInstitutionalWelcome) {
-          rememberInstitutionalScene();
           const holdStartedAt = performance.now();
           await new Promise(resolve => setTimeout(resolve, institutionalPortfolioSwitch && !code ? INSTITUTIONAL_PORTFOLIO_MS : INSTITUTIONAL_LOGIN_MS));
           visualHoldMs = Math.round(performance.now() - holdStartedAt);

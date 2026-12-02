@@ -1,10 +1,11 @@
 import { analyticalRead } from '../analytics/readScheduler';
 import { runtimeQueries, runtimeScope } from '../tasks/runtimeQueries';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { CheckCircle2, ChevronLeft, ChevronRight, ClipboardList, Download, Search, Send, Target, UsersRound, Wallet, X } from 'lucide-react';
+import { CheckCircle2, ChevronLeft, ChevronRight, Download, Search, Send, Target, UsersRound, X } from 'lucide-react';
 import { getClosingCases, sendClosingsToBenner, type ClosingCase, type ClosingStatus, type ClosingValidatedFilter } from './operacaoEncerramentosService';
 import { SelectMenu } from './SelectMenu';
 import './encerramentos.css';
+import { BRAZIL_STATES, BRAZIL_VIEWBOX } from './brazil-geography';
 import {DateRangePicker} from './DateRangePicker';
 import { DashboardRecovery, MetricDots } from './dashboardFeedback';
 
@@ -269,72 +270,69 @@ function ClosingDetailsDialog({kind,onClose,inicio,fim,tipo,tipoRecorte,escritor
   </div>;
 }
 
+/** Ticket médio = (valores pagos em derrotas e acordos) ÷ enviados para encerramento. */
+function closingTicket(dados: Dados | null, posicaoBenner: MonthlyBennerPosition | null, escritorio: string) {
+  const media = dados?.indicadores?.ticket_medio;
+  const amostra = dados?.indicadores?.ticket_amostra ?? 0;
+  const soma = typeof media === 'number' && Number.isFinite(media) && media >= 0 && amostra > 0 ? media * amostra : null;
+  const enviados = escritorio ? dados?.escritorio_andamentos ?? null : posicaoBenner?.mes_vigente.enviados ?? null;
+  return { soma, enviados, valor: soma !== null && enviados ? soma / enviados : null };
+}
+const compactCurrency = (value: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', notation: 'compact', maximumFractionDigits: 1 }).format(value);
+const conversion = (from: number | null, to: number | null) => from && to !== null ? percent(Math.min(999, to / from * 100)) : null;
+
+/** Funil do encerramento: cada etapa abre a relação já existente. */
 function Metrics({ dados, agingMensal, analises, posicaoBenner, motivosPendentes, escritorio, loading, onOpen }: {
   dados: Dados | null; agingMensal:MonthlyAging|null; analises: AnalysisResult | null; posicaoBenner: MonthlyBennerPosition | null;
   motivosPendentes: number | null; escritorio:string; loading:boolean; onOpen: (kind:ClosingCard)=>void;
 }) {
-  const aptos=dados?.etapas?.total;
+  const aptos=dados?.etapas?.total ?? null;
   const accuracy=analises?.acuracia_originaria;
   const accuracyReady=accuracy?.metodologia==='classificacao_validada_v2';
-  const target=agingMensal?.meta_mensal?.target ?? null;
-  const confirmed=agingMensal?.encerrados_confirmados ?? null;
-  const goalPercent=target && confirmed!==null ? Math.max(0,Math.min(100,confirmed / target * 100)) : null;
-  const [ticketDetailsOpen, setTicketDetailsOpen] = useState(false);
-  const historicalTicket = dados?.indicadores?.ticket_medio;
-  const historicalSample = dados?.indicadores?.ticket_amostra ?? 0;
-  const expectedTicket = typeof historicalTicket === 'number' && Number.isFinite(historicalTicket) && historicalTicket >= 0 && historicalSample > 0 ? historicalTicket : null;
-  const cards: Array<{key:ClosingCard;icon:typeof UsersRound;value:string}> = [
-    {key:'analisados',icon:UsersRound,value:analises ? num(analises.total):'—'},
-    {key:'acuracia',icon:Target,value:accuracyReady && accuracy?.percentual!=null ? percent(accuracy.percentual):'—'},
-    {key:'aptidoes',icon:CheckCircle2,value:aptos == null ? '—':num(aptos)},
-    {key:'benner',icon:Send,value:escritorio?(dados?.escritorio_andamentos == null?'—':num(dados.escritorio_andamentos)):(posicaoBenner ? num(posicaoBenner.total_em_acompanhamento):'—')},
-    {key:'meta',icon:Target,value:goalPercent!==null?percent(goalPercent):target!==null?num(target):'—'},
-    {key:'motivo',icon:ClipboardList,value:motivosPendentes == null ? '—':num(motivosPendentes)},
+  const benner=escritorio ? dados?.escritorio_andamentos ?? null : posicaoBenner?.total_em_acompanhamento ?? null;
+  const baixas=agingMensal?.encerrados_confirmados ?? null;
+  const ticket=closingTicket(dados,posicaoBenner,escritorio);
+  const steps: Array<{key:ClosingCard|'baixas';label:string;icon:typeof UsersRound;amount:number|null}> = [
+    {key:'analisados',label:'Analisados',icon:UsersRound,amount:analises ? analises.total : null},
+    {key:'aptidoes',label:'Aptidões',icon:CheckCircle2,amount:aptos},
+    {key:'benner',label:'Enviados ao Benner',icon:Send,amount:benner},
+    {key:'baixas',label:'Baixas',icon:Target,amount:baixas},
   ];
-  return <section className="closing-kpis closing-kpis-main" aria-label="Indicadores operacionais">
-    {cards.map(card=>card.key==='meta'
-      ? <button className="closing-kpi closing-kpi-button closing-goal-kpi" type="button" key={card.key}
-          onClick={()=>document.getElementById('closing-aging-target')?.scrollIntoView({behavior:'smooth',block:'center'})}
-          aria-label={'Meta: '+card.value+'. Ver meta mensal e distribuição por aging'}>
-          <span className="closing-goal-kpi-title">Meta mensal (5%)</span>
-          <svg viewBox="0 0 104 57" className="closing-gauge" aria-hidden="true">
-            <path d="M 9 49 A 43 43 0 0 1 95 49" stroke="var(--closing-gauge-track)" strokeWidth="9" strokeLinecap="round" fill="none"/>
-            <path d="M 9 49 A 43 43 0 0 1 95 49" stroke="var(--closing-gauge-fill)" strokeWidth="9" strokeLinecap="round" fill="none"
-              strokeDasharray={Math.PI*43} strokeDashoffset={(1-(goalPercent??0)/100)*Math.PI*43}/>
-          </svg>
-          <strong className="closing-gauge-value">{loading && card.value==='—'?<MetricDots/>:card.value}</strong>
-        </button>
-      : <button className="closing-kpi closing-kpi-button mba-metric-card" type="button"
-          key={card.key} disabled={(card.key==='acuracia'&&!accuracyReady)||['benner','motivo'].includes(card.key)}
-          onClick={()=>onOpen(card.key)}
-          title={escritorio && card.key==='benner'?'Quantidade de andamentos históricos para o escritório e período selecionados. Fila não disponível neste recorte.':
-            card.key==='acuracia'&&!accuracyReady?'Acurácia indisponível até o backend publicar a metodologia V2.':
-            card.key==='acuracia'?'Acertos do classificador entre '+num(accuracy?.avaliados??0)+' análises com resultado jurídico comparável; '+num(accuracy?.nao_avaliados??0)+' sem comparação válida.':
-            card.key==='motivo'?'Andamentos de derrota confirmados sem motivo cadastrado. Fluxo ainda não iniciado.':
-            card.key==='benner' ? 'Lançamentos de aptidão ainda não iniciados.' :
-            card.key==='aptidoes' ? 'Aptidões consolidadas, sem duplicidade de CNJ; não representam baixas efetivas.' : undefined}
-          aria-label={CARD_LABELS[card.key]+': '+card.value+'. Ver relação'}>
-          <div className="closing-kpi-top"><span>{CARD_LABELS[card.key]}</span><card.icon size={15} strokeWidth={1.7}/></div>
-          <strong>{loading && card.value==='—'?<MetricDots/>:card.value}</strong>
-        </button>)}
-    <button className="closing-kpi closing-kpi-button mba-metric-card closing-ticket-kpi" type="button"
-      onClick={()=>setTicketDetailsOpen(true)}
-      aria-label={'Ticket médio esperado: '+(expectedTicket === null ? 'indisponível' : currency(expectedTicket))+'. Ver metodologia'}>
-      <div className="closing-kpi-top"><span>Ticket médio esperado</span><Wallet size={15} strokeWidth={1.7}/></div>
-      <strong>{expectedTicket === null ? (loading?<MetricDots/>:'—') : currency(expectedTicket)}</strong>
-    </button>
-    {ticketDetailsOpen && <div className="closing-dialog-backdrop" onMouseDown={event=>{if(event.target===event.currentTarget)setTicketDetailsOpen(false);}}>
-      <section className="closing-ticket-dialog" role="dialog" aria-modal="true" aria-label="Ticket médio esperado">
-        <header><h2>Ticket médio esperado</h2><button type="button" onClick={()=>setTicketDetailsOpen(false)} aria-label="Fechar detalhes"><X size={18}/></button></header>
-        <strong>{expectedTicket === null ? '—' : currency(expectedTicket)}</strong>
-        <p>Média dos valores pagos em derrotas e acordos. Indicador postergado até o início dos lançamentos.</p>
-        <span>Amostra: {dados?.indicadores?.ticket_amostra == null ? 'indisponível' : num(historicalSample)+' registros com valor pago'}.</span>
-        <small>Não representa faturamento, antecipação de parcelas ou valor garantido de recebimento.</small>
-      </section>
-    </div>}
-  </section>;
+  const show=(amount:number|null)=>amount===null?(loading?<MetricDots/>:'—'):num(amount);
+  return <>
+    <section className="mba-ruler closing-funnel" aria-label="Funil de encerramento">
+      {steps.map((step,index)=>{
+        const rate=index>0?conversion(steps[index-1].amount,step.amount):null;
+        const content=<>
+          <div className="closing-kpi-top"><span>{step.label}</span><step.icon size={15} strokeWidth={1.7}/></div>
+          <div className="closing-card-value"><strong>{show(step.amount)}</strong>
+            {rate && <span className="closing-rate" aria-label={'Conversão '+rate}>{rate}</span>}</div>
+        </>;
+        return step.key==='baixas'
+          ? <div className="closing-card mba-metric-card is-final" key={step.key}>{content}</div>
+          : <button type="button" className="closing-card mba-metric-card" key={step.key}
+              disabled={step.key==='benner' && (escritorio!=='' || step.amount===null)}
+              onClick={()=>onOpen(step.key as ClosingCard)} aria-label={step.label+': '+(step.amount===null?'indisponível':num(step.amount))+'. Ver relação'}>
+              {content}
+            </button>;
+      })}
+      <button type="button" className="closing-card closing-card-compact mba-metric-card" disabled={!accuracyReady}
+        onClick={()=>onOpen('acuracia')} aria-label={'Acurácia: '+(accuracyReady&&accuracy?.percentual!=null?percent(accuracy.percentual):'indisponível')}>
+        <div className="closing-kpi-top"><span>Acurácia</span>{accuracyReady && accuracy && <small>{num(accuracy.confirmados)} de {num(accuracy.avaliados)}</small>}</div>
+        <div className="closing-card-value"><strong>{accuracyReady && accuracy?.percentual!=null ? percent(accuracy.percentual) : loading ? <MetricDots/> : '—'}</strong></div>
+      </button>
+      <div className={'closing-card closing-card-compact mba-metric-card'+(motivosPendentes?' is-attention':'')}>
+        <div className="closing-kpi-top"><span>Motivo derrota pendente</span></div>
+        <div className="closing-card-value"><strong>{motivosPendentes===null?'—':num(motivosPendentes)}</strong></div>
+      </div>
+      <div className="closing-card closing-card-compact mba-metric-card mba-span-2 closing-ticket-kpi">
+        <div className="closing-kpi-top"><span>Ticket médio</span>
+          <small>{ticket.soma===null?'—':compactCurrency(ticket.soma)} ÷ {ticket.enviados===null?'—':num(ticket.enviados)+' enviados no mês'}</small></div>
+        <div className="closing-card-value"><strong>{ticket.valor===null?(loading?<MetricDots/>:'—'):currency(ticket.valor)}</strong></div>
+      </div>
+    </section>
+  </>;
 }
-
 
 type QueueView = 'enviados' | 'pendentes';
 const QUEUE_TYPES: Array<{key:ClosingValidatedFilter;label:string}> = [
@@ -553,41 +551,51 @@ function ClosingQueueDialog({carteira,onClose,onSent,posicao}: {carteira:string;
   </div>;
 }
 
-function AgingPanel({ dados, agingMensal }: {
-  dados: Dados | null; agingMensal:MonthlyAging|null;
+/** Meta do mês (percentual) e aging na mesma régua dos cards do funil. */
+function AgingPanel({ dados, agingMensal, loading }: {
+  dados: Dados | null; agingMensal:MonthlyAging|null; loading:boolean;
 }) {
   const regular = dados?.carteira === 'Agibank Regular';
   const counts=regular ? agingMensal?.aging || dados?.etapas?.aging || [] : dados?.etapas?.aging || [];
   const total=regular ? valueOrZero(agingMensal?.total_elegivel ?? dados?.etapas?.total) : valueOrZero(dados?.etapas?.total);
   const available=Boolean(agingMensal || dados?.etapas);
-  const target=agingMensal?.meta_mensal;
+  const target=regular ? agingMensal?.meta_mensal ?? null : null;
   const confirmed=agingMensal?.encerrados_confirmados ?? null;
-  const bands=regular?['0–12 meses','12–24 meses','>24 meses','Sem tag / não reconhecida']:['0–3 meses','4–10 meses','>10 meses','Sem tag / não reconhecida'];
-  const rows=bands.map(faixa=>{
+  const goalPercent=target && confirmed!==null ? Math.max(0,Math.min(100,confirmed/target.target*100)) : null;
+  const bands=ageBands(dados?.carteira || '');
+  const rows=bands.map((faixa,index)=>{
     const atual=valueOrZero(counts.find(row=>row.faixa===faixa)?.quantidade);
-    return {label:faixa,atual,achieved:total?atual/total*100:0};
+    return {label:faixa,atual,share:total?atual/total*100:0,tone:index};
   });
-  return <section id="closing-aging-target" className="closing-surface closing-aging" aria-label="Meta mensal e distribuição por aging">
-    <header className="closing-card-head closing-goal-head">
-      <h2>Distribuição por aging{regular && agingMensal && <small className="closing-aging-month"> · {agingMensal.periodo.slice(5,7)}/{agingMensal.periodo.slice(0,4)}</small>}</h2>
-      {regular && target && <div className="closing-goal-summary" aria-label="Meta mensal de cinco por cento">
-        <strong>{num(target.target)} <span>meta mensal</span></strong>
-        <span className="closing-goal-gap">{confirmed===null?'Baixas não aferidas':num(confirmed)+' baixas'}</span>
-      </div>}
-    </header>
-    {!available?<p className="closing-nodata">Dados de aging indisponíveis.</p>:
-      <div className="closing-aging-cards">{rows.map(row=><article className="closing-aging-card" key={row.label}>
-        <div className="closing-aging-card-title"><strong>{row.label}</strong><b>{percent(row.achieved)}</b></div>
-        <div className="closing-aging-card-value"><strong>{num(row.atual)}</strong></div>
-        <div className="closing-rail closing-progress"><i style={{width:Math.max(0,Math.min(100,row.achieved))+'%'}}/></div>
-      </article>)}</div>}
-    {regular && agingMensal && <div className="closing-goal-footer">
-      <span className="closing-goal-context">{num(agingMensal.total_elegivel)} aptidões únicas no mês · {num(agingMensal.sem_tag)} sem faixa de aging</span>
-      {target && <span>5% de {num(target.base)} CNJs ativos · base de {target.source_date.split('-').reverse().join('/')} · {target.state==='partial'?'provisória':'confirmada'}</span>}
-    </div>}
+  return <section id="closing-aging-target" className="mba-ruler closing-hero" aria-label="Meta mensal e distribuição por aging">
+    <div className="closing-card mba-metric-card closing-goal-card">
+      <div className="closing-kpi-top"><span>Meta mensal</span><Target size={15} strokeWidth={1.7}/></div>
+      {target ? <div className="closing-card-value">
+        <strong>{goalPercent===null?(loading?<MetricDots/>:'—'):percent(goalPercent)}</strong>
+        <span className="closing-card-aside">{confirmed===null?'Baixas não aferidas':num(confirmed)+' de '+num(target.target)}</span>
+      </div> : <div className="closing-card-value"><strong>—</strong></div>}
+      <div className="closing-hero-bar" role="progressbar" aria-valuemin={0} aria-valuemax={100}
+        aria-valuenow={goalPercent ?? undefined} aria-label="Baixas confirmadas sobre a meta mensal">
+        <i style={{width:(goalPercent??0)+'%'}}/>
+      </div>
+    </div>
+    <div className="closing-card mba-metric-card mba-span-3 closing-aging-card-row">
+      <div className="closing-kpi-top"><span>Aptidões por aging</span><span className="closing-card-aside">{available?num(total):''}</span></div>
+      {!available ? <div className="closing-card-value"><strong>{loading?<MetricDots/>:'—'}</strong></div> : <>
+        <div className="closing-stack" aria-hidden="true">
+          {rows.map(row=>row.atual>0&&<i key={row.label} className={'tone-'+row.tone} style={{flexGrow:row.atual}}/>)}
+        </div>
+        <div className="closing-aging-cards">{rows.map(row=><div className="closing-aging-item" key={row.label}>
+          <span className={'closing-swatch tone-'+row.tone} aria-hidden="true"/>
+          <span className="closing-aging-label">{row.label==='Sem tag / não reconhecida'?'Sem faixa':row.label}</span>
+          <strong>{num(row.atual)}</strong><b>{percent(row.share)}</b>
+        </div>)}</div>
+      </>}
+    </div>
   </section>;
 }
 
+/** Composição por tipo de encerramento. */
 function CompositionPanel({ dados, carteira, agingMensal, isNubank, onOpenTipo }: {
   dados: Dados | null; carteira: string; agingMensal: MonthlyAging|null;
   isNubank: boolean; onOpenTipo:(tipo:Tipo)=>void;
@@ -598,53 +606,28 @@ function CompositionPanel({ dados, carteira, agingMensal, isNubank, onOpenTipo }
   const types=consolidated?.tipos || dados?.etapas?.tipos || [];
   const total=consolidated ? consolidated.total : valueOrZero(dados?.etapas?.total);
   const getQty=(value:string)=>valueOrZero(types.find(t=>t.tipo===value)?.quantidade);
-  const colors=['#a64f34','#d08960','#e8b894','#eddcc9','#c6b49f'];
   const rows=CLASSES.filter(t=>(!isNubank||t.tipo!=='DERROTA_VOLUNTARIA')&&getQty(t.tipo)>0)
-    .map((t,i)=>({...t,qty:getQty(t.tipo),color:colors[i%colors.length]}));
-  const circumference=2*Math.PI*53;
-  let cursor=0;
-  const segments=rows.map(row=>{
-    const length=total>0?row.qty/total*circumference:0;
-    const segment={...row,length,offset:-cursor};
-    cursor+=length;
-    return segment;
-  });
-  return <section className="closing-surface closing-composition" aria-label="Composição dos encerramentos">
-    <header className="closing-card-head"><h2>Composição dos encerramentos</h2></header>
-    {(consolidated || dados?.etapas) && total>0 ? <div className="closing-composition-donut">
-      <div className="closing-donut-wrap">
-        <svg className="closing-donut" viewBox="0 0 146 146" role="img" aria-label="Distribuição de encerramentos por classificação">
-          <circle cx="73" cy="73" r="53" fill="none" stroke="#edf0f3" strokeWidth="18"/>
-          {segments.map(seg=><circle key={seg.tipo} cx="73" cy="73" r="53" fill="none" stroke={seg.color}
-            strokeWidth="18" strokeDasharray={seg.length+' '+(circumference-seg.length)}
-            strokeDashoffset={seg.offset} transform="rotate(-90 73 73)"
-            className="closing-donut-slice" role="button" tabIndex={0}
-            aria-label={seg.label+': '+num(seg.qty)+' processos'}
-            onClick={()=>onOpenTipo(seg.tipo as Tipo)}
-            onKeyDown={event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();onOpenTipo(seg.tipo as Tipo);}}}>
-            <title>{seg.label}: {num(seg.qty)} ({percent(seg.qty/total*100)})</title>
-          </circle>)}
-        </svg>
-        <div className="closing-donut-center"><strong>{num(total)}</strong><span>{consolidated?'Consolidados':'Validados'}</span></div>
+    .map(t=>({...t,qty:getQty(t.tipo)}));
+  return <section className="mba-panel mba-span-2 closing-composition" aria-label="Composição dos encerramentos">
+    <header className="closing-card-head">
+      <h2>Composição dos encerramentos</h2>
+      {carteira==='Agibank Regular' && <span className="closing-chip">{consolidated ? 'Consolidado mensal' : 'Parcial'}</span>}
+    </header>
+    {(consolidated || dados?.etapas) && total>0 ? <>
+      <div className="closing-stack closing-stack-lg" role="img" aria-label="Distribuição por classificação">
+        {rows.map(row=><i key={row.tipo} className={'kind-'+row.tipo} style={{flexGrow:row.qty}}/>)}
       </div>
-      <div className="closing-donut-legend">
-        {rows.map(row=><button key={row.tipo} type="button" className="closing-donut-legend-item"
-          onClick={()=>onOpenTipo(row.tipo as Tipo)}>
-          <i style={{background:row.color}}/><span className="closing-donut-name">{row.label}</span>
+      <div className="closing-kind-list">
+        {rows.map(row=><button key={row.tipo} type="button" className="closing-kind" onClick={()=>onOpenTipo(row.tipo as Tipo)}>
+          <span className={'closing-swatch kind-'+row.tipo} aria-hidden="true"/>
+          <span className="closing-kind-name">{row.label}</span>
           <strong>{num(row.qty)}</strong><small>{percent(row.qty/total*100)}</small>
         </button>)}
       </div>
-    </div> : <p className="closing-nodata">{carteira==='Agibank Regular' && !agingMensal
-      ? 'Classificação mensal consolidada indisponível. Exibindo apenas os validados do período, quando disponíveis.'
-      : 'Sem encerramentos classificados no recorte.'}</p>}
-    {carteira==='Agibank Regular'&&<div className="closing-source-context">
-      <span>{consolidated ? 'Consolidado mensal · independe dos filtros acima' : 'Visão parcial · conciliação indisponível'}</span>
-      <details className="mba-help-disclosure"><summary>Critérios</summary><p>{consolidated
-        ? 'Mês vigente: '+agingMensal!.periodo+' · '+num(agingMensal!.origens.validacoes_do_mes)+' aptidões consolidadas por CNJ. Não representam baixas efetivas. Este consolidado independe dos filtros de período e tipo acima.'
-        : 'Aptidões da plataforma; lançamentos Benner ainda não iniciados.'}</p></details>
-    </div>}
+    </> : <p className="closing-nodata">{loadingLabel(dados)}</p>}
   </section>;
 }
+const loadingLabel=(dados:Dados|null)=>dados ? 'Sem encerramentos classificados no recorte.' : '—';
 
 function ConsolidatedClassificationDialog({ classification, selectedType, onClose }:{
   classification: ClosingClassification; selectedType:Tipo; onClose:()=>void;
@@ -702,41 +685,78 @@ function ConsolidatedClassificationDialog({ classification, selectedType, onClos
   </div>;
 }
 
-function ComarcasPanel({ dados, etapa, analista }: { dados: Dados | null; etapa: Etapa; analista: string }) {
+function TerritoryPanel({ dados, etapa, analista }: { dados: Dados | null; etapa: Etapa; analista: string }) {
+  const [uf,setUf]=useState<string|null>(null);
+  const [hover,setHover]=useState<string|null>(null);
   const [page,setPage] = useState(1);
-  const list = dados?.etapas?.comarcas || [];
-  const pageSize = 6;
+  const mapa=dados?.etapas?.mapa || dados?.mapa || [];
+  const all = dados?.etapas?.comarcas || dados?.comarcas || [];
+  useEffect(()=>{setPage(1);setUf(null);},[etapa,analista,dados?.carteira,dados?.tipo]);
+  useEffect(()=>setPage(1),[uf]);
+  const list = uf ? all.filter(c=>c.uf===uf) : all;
+  const pageSize = 5;
   const pages = Math.max(1,Math.ceil(list.length/pageSize));
-  useEffect(()=>setPage(1),[etapa,analista,dados?.carteira,dados?.tipo]);
   const safePage = Math.min(page,pages);
   const slice = list.slice((safePage-1)*pageSize,safePage*pageSize);
   const max = Math.max(1,...list.map(c=>c.derrotas));
-  const firstPage = Math.max(1,Math.min(safePage-1,pages-3));
-  const buttons = Array.from({length:Math.min(pages,4)},(_,i)=>firstPage+i);
-  return <section className="closing-surface closing-bottom">
-    <div className="closing-card-head"><h2>Comarcas com mais derrotas</h2></div>
-    <div className="closing-comarca-list">
-      {slice.map((c,index)=><div className="closing-comarca-row" key={c.uf+c.comarca}>
-        <span className="closing-index">{String((safePage-1)*pageSize+index+1).padStart(2,'0')}</span>
-        <div><strong>{c.comarca}</strong><small>{c.uf}</small></div>
-        <div className="closing-rail"><i style={{width:c.derrotas/max*100+'%'}}/></div><b>{num(c.derrotas)}</b>
-      </div>)}
-      {!slice.length&&<p className="closing-nodata">Nenhuma comarca validada nesta seleção</p>}
+  const byUf=new Map(mapa.map(item=>[item.uf,item]));
+  const peak=Math.max(1,...mapa.map(item=>item.derrotas));
+  const focus=byUf.get(hover||uf||'') || null;
+  const focusTotal=focus ? focus.vitorias+focus.derrotas : 0;
+  return <section className="mba-ruler closing-territory" aria-label="Detalhamento territorial">
+    {mapa.length>0 && <div className="mba-panel mba-span-2 closing-map">
+      <header className="closing-card-head"><h2>Derrotas por UF</h2></header>
+      <div className="closing-map-body">
+        <svg viewBox={BRAZIL_VIEWBOX} className="closing-map-svg" role="group" aria-label="Mapa do Brasil por UF">
+          {BRAZIL_STATES.map(state=>{
+            const item=byUf.get(state.uf);
+            const heat=item ? Math.round(18+item.derrotas/peak*82) : 0;
+            return <path key={state.uf} d={state.path}
+              className={'closing-map-uf'+(item?' has-data':'')+(uf===state.uf?' is-selected':'')}
+              style={item?{'--heat':heat+'%'} as React.CSSProperties:undefined}
+              tabIndex={item?0:-1} role={item?'button':undefined}
+              aria-label={item?state.uf+': '+num(item.derrotas)+' derrotas':undefined} aria-pressed={item?uf===state.uf:undefined}
+              onMouseEnter={()=>setHover(state.uf)} onMouseLeave={()=>setHover(null)}
+              onFocus={()=>setHover(state.uf)} onBlur={()=>setHover(null)}
+              onClick={()=>item&&setUf(current=>current===state.uf?null:state.uf)}
+              onKeyDown={event=>{if(item&&(event.key==='Enter'||event.key===' ')){event.preventDefault();setUf(current=>current===state.uf?null:state.uf);}}}/>;
+          })}
+        </svg>
+        <dl className="closing-map-readout" aria-live="polite">
+          <dt>{focus?focus.uf:'Brasil'}</dt>
+          <dd><span>Derrotas</span><strong>{num(focus?focus.derrotas:mapa.reduce((a,b)=>a+b.derrotas,0))}</strong></dd>
+          <dd><span>Vitórias</span><strong>{num(focus?focus.vitorias:mapa.reduce((a,b)=>a+b.vitorias,0))}</strong></dd>
+          {focus && focusTotal>0 && <dd><span>Taxa de derrota</span><strong>{percent(focus.derrotas/focusTotal*100)}</strong></dd>}
+        </dl>
+      </div>
+    </div>}
+    <div className={'mba-panel closing-bottom '+(mapa.length>0?'mba-span-2':'mba-span-4')}>
+      <div className="closing-card-head"><h2>Comarcas com mais derrotas</h2>
+        {uf && <button type="button" className="closing-chip is-removable" onClick={()=>setUf(null)} aria-label={'Remover filtro '+uf}>{uf}<X size={12}/></button>}
+      </div>
+      <div className="closing-comarca-list">
+        {slice.map((c,index)=><div className="closing-comarca-row" key={c.uf+c.comarca}>
+          <span className="closing-index">{String((safePage-1)*pageSize+index+1).padStart(2,'0')}</span>
+          <div><strong>{c.comarca}</strong><small>{c.uf}</small></div>
+          <div className="closing-rail"><i style={{width:c.derrotas/max*100+'%'}}/></div><b>{num(c.derrotas)}</b>
+        </div>)}
+        {!slice.length&&<p className="closing-nodata">Nenhuma comarca nesta seleção</p>}
+      </div>
+      {pages>1&&<nav className="closing-pagination" aria-label="Páginas de comarcas">
+        <button type="button" onClick={()=>setPage(Math.max(1,safePage-1))} disabled={safePage===1} aria-label="Página anterior">‹</button>
+        <span className="closing-pagination-status">{safePage} / {pages}</span>
+        <button type="button" onClick={()=>setPage(Math.min(pages,safePage+1))} disabled={safePage===pages} aria-label="Próxima página">›</button>
+      </nav>}
     </div>
-    {pages>1&&<nav className="closing-pagination" aria-label="Páginas de comarcas">
-      <button type="button" onClick={()=>setPage(Math.max(1,safePage-1))} disabled={safePage===1} aria-label="Página anterior">‹</button>
-      {buttons.map(p=><button key={p} type="button" className={p===safePage?'active':''} onClick={()=>setPage(p)} aria-current={p===safePage?'page':undefined}>{p}</button>)}
-      <button type="button" onClick={()=>setPage(Math.min(pages,safePage+1))} disabled={safePage===pages} aria-label="Próxima página">›</button>
-    </nav>}
   </section>;
 }
 
 function AnalystsPanel({ analysts, unavailable }: { analysts: Analista[]; unavailable:boolean }) {
   const max = Math.max(1,...analysts.map(a=>a.analisados));
   const total = analysts.reduce((acc,a)=>acc+a.analisados,0);
-  return <section className="closing-surface closing-bottom">
+  return <section className="mba-panel mba-span-2 closing-bottom">
     <div className="closing-card-head"><h2>Produtividade dos analistas</h2><strong className="closing-productivity-total">{num(total)} análises</strong></div>
-    {analysts.length ? <div className="closing-staff">
+    {analysts.length ? <div className="closing-staff mba-panel-body">
       {analysts.map(a => <div className="closing-staff-row" key={a.id}>
         <span className="closing-avatar">{a.nome.slice(0,2).toUpperCase()}</span>
         <div className="closing-staff-name"><strong>{a.nome}</strong></div>
@@ -900,7 +920,7 @@ export function EncerramentosPage({visible=true}:{visible?:boolean}) {
   const shown = loadedKey === filterKey ? dados : null;
   const analysts = blockKeys.analises===filterKey && analises ? analises.analistas : [];
 
-  return <div className="closing-page-v2" role="region" aria-label="Encerramentos">
+  return <div className="closing-page-v2 closing-page-v3" role="region" aria-label="Encerramentos">
     {(Object.keys(blockErrors).length > 0 || Boolean(error)) &&
       <DashboardRecovery hasSnapshot={Boolean(shown)} retrying={pending} onRetry={()=>void refresh(true)}/>}
     {officesError && <DashboardRecovery hasSnapshot={offices.length>0} onRetry={()=>setOfficesRetry(value=>value+1)}/>} 
@@ -918,8 +938,8 @@ export function EncerramentosPage({visible=true}:{visible?:boolean}) {
     <Metrics dados={shown} agingMensal={blockKeys.aging===filterKey?agingMensal:null} analises={blockKeys.analises===filterKey?analises:null}
       posicaoBenner={blockKeys.benner===filterKey?posicaoBenner:null}
       motivosPendentes={escritorio?null:motivosPendentes} escritorio={escritorio} loading={pending && !shown} onOpen={kind=>{setTipoRecorte(null);setActiveCard(kind);}}/>
-    {!isNubank && <AgingPanel dados={shown} agingMensal={blockKeys.aging===filterKey?agingMensal:null}/>}
-    <div className="closing-secondary-grid">
+    <AgingPanel dados={shown} agingMensal={blockKeys.aging===filterKey?agingMensal:null} loading={pending && !shown}/>
+    <div className="mba-ruler closing-secondary-grid">
       <CompositionPanel dados={shown} carteira={carteira} agingMensal={blockKeys.aging===filterKey?agingMensal:null}
         isNubank={isNubank} onOpenTipo={t=>{
           if(carteira==='Agibank Regular'&&blockKeys.aging===filterKey&&agingMensal?.classificacoes) {
@@ -928,10 +948,7 @@ export function EncerramentosPage({visible=true}:{visible?:boolean}) {
         }}/>
       <AnalystsPanel analysts={analysts} unavailable={!analises || blockKeys.analises!==filterKey}/>
     </div>
-    <section className="closing-territory" aria-label="Detalhamento territorial">
-      <header className="closing-territory-heading">Detalhamento territorial</header>
-      <ComarcasPanel dados={shown} etapa={etapa} analista={analista}/>
-    </section>
+    <TerritoryPanel dados={shown} etapa={etapa} analista={analista}/>
     {consolidatedType && blockKeys.aging===filterKey && agingMensal?.classificacoes &&
       <ConsolidatedClassificationDialog key={consolidatedType+filterKey} selectedType={consolidatedType}
         classification={agingMensal.classificacoes} onClose={()=>setConsolidatedType(null)}/>}
