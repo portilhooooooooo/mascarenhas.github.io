@@ -1,10 +1,11 @@
 import {useEffect,useState} from 'react';
 import {QueryClient,QueryClientProvider,useQuery} from '@tanstack/react-query';
-import {Archive,BookOpen,FileCheck2,Scale,PauseCircle,Gavel,CheckCircle2,ShieldAlert} from 'lucide-react';
 import {SelectMenu} from './SelectMenu';
 import {runtimeScope} from '../tasks/runtimeQueries';
-import {AUTH_EVENTS,type BackendCard,type CardState,MetricCard,classifyCard,currentPortfolio,failureState,getApi} from './metricState';
+import {AUTH_EVENTS,type BackendCard,type CardState,classifyCard,currentPortfolio,failureState,getApi} from './metricState';
 import {ReadModelDashboard,readModelEnabled} from './ReadModelDashboard';
+import {AndamentosBoard,type AndamentoKey} from './AndamentosBoard';
+import {DashboardRecovery} from './dashboardFeedback';
 import './baseGeral.css';
 
 /**
@@ -18,21 +19,23 @@ type CardSummary={status?:string;portfolio_id?:string;cards?:Record<string,Backe
   metrics?:{by_event_kind?:Record<string,number|null>;fase_conhecimento?:number|null};
   charts?:{offices?:string[]};limitations?:string[]};
 const cache=new QueryClient({defaultOptions:{queries:{retry:false,staleTime:75000,refetchOnWindowFocus:false}}});
-const cards=[
-  {key:'FASE_CONHECIMENTO',label:'Fase de conhecimento',icon:BookOpen},
-  {key:'SENTENCA_EXTINCAO',label:'Sentença - Extinção',icon:Archive},
-  {key:'SENTENCA_IMPROCEDENTE',label:'Sentença - Improcedente',icon:FileCheck2},
-  {key:'SENTENCA_PROCEDENTE',label:'Sentença - Procedente',icon:Gavel},
-  {key:'RECURSAL_EXTINCAO',label:'Recursal - Extinção',icon:Archive},
-  {key:'RECURSAL_IMPROCEDENTE',label:'Recursal - Improcedente',icon:FileCheck2},
-  {key:'RECURSAL_PROCEDENTE',label:'Recursal - Procedente',icon:Scale},
-  {key:'TRANSITO_EM_JULGADO_VITORIA',label:'Trânsito em julgado - Vitória',icon:CheckCircle2},
-  {key:'TRANSITO_EM_JULGADO',label:'Trânsito em julgado',icon:BookOpen},
-  {key:'TRANSITO_EM_JULGADO_DERROTA',label:'Trânsito em julgado - Derrota',icon:Scale},
-  {key:'SUSPENSAO',label:'Suspensos',icon:PauseCircle},
-  {key:'PEDIDO_BLOQUEIO',label:'Pedido de bloqueio',icon:ShieldAlert},
-  {key:'CUMPRIMENTO_SENTENCA',label:'Cumprimento de Sentença',icon:Gavel},
-] as const;
+/** Backend KIND per board indicator. Trânsito is always split by outcome. */
+const cards:{key:string;board:AndamentoKey}[]=[
+  {key:'FASE_CONHECIMENTO',board:'fase_conhecimento'},
+  {key:'SENTENCA_EXTINCAO',board:'sentenca_extincao'},
+  {key:'SENTENCA_IMPROCEDENTE',board:'sentenca_improcedente'},
+  {key:'SENTENCA_PROCEDENTE',board:'sentenca_procedente'},
+  {key:'RECURSAL_EXTINCAO',board:'recursal_extincao'},
+  {key:'RECURSAL_IMPROCEDENTE',board:'recursal_improcedente'},
+  {key:'RECURSAL_PROCEDENTE',board:'recursal_procedente'},
+  {key:'TRANSITO_EM_JULGADO_EXTINCAO',board:'transito_extincao'},
+  {key:'TRANSITO_EM_JULGADO_IMPROCEDENTE',board:'transito_improcedente'},
+  {key:'TRANSITO_EM_JULGADO_PROCEDENTE',board:'transito_procedente'},
+  {key:'SUSPENSAO',board:'suspensao'},
+  {key:'PEDIDO_BLOQUEIO',board:'pedido_bloqueio'},
+  {key:'CUMPRIMENTO_SENTENCA',board:'cumprimento_sentenca'},
+];
+const KIND=Object.fromEntries(cards.map(c=>[c.board,c.key])) as Record<AndamentoKey,string>;
 
 function legacyCard(data:CardSummary,key:string):BackendCard|undefined{
   const m=data.metrics;
@@ -73,14 +76,21 @@ function Content({visible}:{visible:boolean}){
     if(!data)return {kind:'absent',reasons:[]};
     return data.cards?classifyCard(data.cards[key],data.status):classifyCard(legacyCard(data,key),data.status);
   };
-  return <section className="base-geral-page" aria-label="Andamentos">
-    <div className="andamentos-office-filter base-geral-filters">
+  // A failed request is reported once (recovery bar), never as one red tag per indicator.
+  const failed=Boolean(summary.error)&&failureState(summary.error).kind==='error';
+  const boardState=(key:AndamentoKey):CardState=>{
+    const state=stateFor(KIND[key]);
+    return state.kind==='error'?{kind:'absent',reasons:['METRIC_UNAVAILABLE']}:state;
+  };
+  return <section className="closing-page-v2 andamentos-page" aria-label="Andamentos">
+    {failed&&<DashboardRecovery hasSnapshot={false} retrying={summary.isFetching} onRetry={()=>void summary.refetch()}/>}
+    <div className="base-geral-filters closing-filter-row closing-filter-row--standard" aria-label="Filtros de andamentos">
       <SelectMenu label="Escritório" className="base-geral-filter" value={office} onChange={setOffice}
         options={[{value:'',label:'Todos'},...offices.map(name=>({value:name,label:name}))]} searchable={offices.length>8}/>
+      <span className="andamentos-filter-context">Posição atual da carteira · processos por fase e resultado</span>
     </div>
-    <div className="base-geral-kpis andamento-cards">
-      {cards.map(({key,label,icon})=><MetricCard key={key} label={label} icon={icon} state={stateFor(key)}/>)}
-    </div>
+    {failed&&<p className="closing-stale-note" role="status">Indicadores de andamentos indisponíveis no momento. Nenhum valor é estimado.</p>}
+    <AndamentosBoard stateFor={boardState}/>
     <ReadModelDashboard dashboard="andamentos" visible={visible}/>
   </section>;
 }
