@@ -82,7 +82,7 @@ function Content({visible}:{visible:boolean}){
     const state=stateFor(KIND[key]);
     return state.kind==='error'?{kind:'absent',reasons:['METRIC_UNAVAILABLE']}:state;
   };
-  return <section className="closing-page-v2 andamentos-page" aria-label="Andamentos">
+  return <section className="closing-page-v2 closing-page-v3 andamentos-page" aria-label="Andamentos">
     {failed&&<DashboardRecovery hasSnapshot={false} retrying={summary.isFetching} onRetry={()=>void summary.refetch()}/>}
     <div className="base-geral-filters closing-filter-row closing-filter-row--standard" aria-label="Filtros de andamentos">
       <SelectMenu label="Escritório" className="base-geral-filter" value={office} onChange={setOffice}

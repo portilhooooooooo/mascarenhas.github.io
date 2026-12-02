@@ -119,7 +119,7 @@ function Panel({dashboard,visible}:{dashboard:ReadModelName;visible:boolean}){
     const metric=(key:AndamentoKey)=>METRICS.andamentos.find(m=>m.name===BOARD_METRIC[key])!;
     const failed=Boolean(summary.error)&&failureState(summary.error).kind==='error';
     const rev=data?.revision;
-    return <section className="closing-page-v2 andamentos-page mba-read-model" aria-label="Read Model V1 — andamentos" data-dashboard={dashboard}>
+    return <section className="closing-page-v2 closing-page-v3 andamentos-page mba-read-model" aria-label="Read Model V1 — andamentos" data-dashboard={dashboard}>
       {failed&&<DashboardRecovery hasSnapshot={false} retrying={summary.isFetching} onRetry={()=>void summary.refetch()}/>}
       {failed&&<p className="closing-stale-note" role="status">Indicadores de andamentos indisponíveis no momento. Nenhum valor é estimado.</p>}
       <AndamentosBoard partialLabel="parcial"

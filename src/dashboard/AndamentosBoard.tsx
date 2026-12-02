@@ -1,4 +1,4 @@
-import {Archive,BookOpen,FileCheck2,Gavel,PauseCircle,Scale,ShieldAlert,type LucideIcon} from 'lucide-react';
+import {BookOpen,FileCheck2,Gavel,Scale,type LucideIcon} from 'lucide-react';
 import {type CardState,formatCount,metricAriaLabel} from './metricState';
 import {MetricDots} from './dashboardFeedback';
 import './encerramentos.css';
@@ -7,13 +7,14 @@ import './andamentos.css';
 /**
  * Andamentos — "em que ponto do processo está a carteira?".
  *
- * Same shell, tokens and surfaces as Encerramentos (closing-*), so switching
- * between the two sub-modules keeps layout, colours and reading order:
- * filtros → KPIs → painel principal → grade secundária.
+ * Built on the same 4-column ruler, cards, panels and data palette as
+ * Encerramentos (closing-page-v3 · mba-ruler · mba-panel · --mba-data-*), so
+ * switching sub-modules keeps layout, colours and reading order:
+ * filtros → cards (100px) → compactos (72px) → dois painéis.
  *
- * Every number comes from one CardState per indicator. Totals are only shown
- * when all their parts are published (never an invented zero); a total with an
- * uncertified part is labelled "parcial".
+ * Every number comes from one CardState per indicator. Totals appear only when
+ * all their parts are published (never an invented zero); a total with an
+ * uncertified part is labelled with `partialLabel`.
  */
 export type AndamentoKey=
   |'fase_conhecimento'
@@ -42,25 +43,24 @@ export const ANDAMENTO_LABELS:Record<AndamentoKey,string>={
   cumprimento_sentenca:'Cumprimento de Sentença',
 };
 
-const STAGES:{key:Stage;label:string;icon:LucideIcon;hint:string}[]=[
-  {key:'sentenca',label:'Sentença',icon:FileCheck2,hint:'Resultado da sentença'},
-  {key:'recursal',label:'Recursal',icon:Scale,hint:'Resultado do acórdão'},
-  {key:'transito',label:'Trânsito em julgado',icon:Gavel,hint:'Resultado da decisão definitiva'},
+const STAGES:{key:Stage;label:string;icon:LucideIcon}[]=[
+  {key:'sentenca',label:'Sentença',icon:FileCheck2},
+  {key:'recursal',label:'Recursal',icon:Scale},
+  {key:'transito',label:'Trânsito em julgado',icon:Gavel},
 ];
-// Shared with Encerramentos' composition palette: procedente reads like "derrota",
-// improcedente like "vitória" and extinção like "extinção".
-const OUTCOMES:{key:Outcome;label:(s:Stage)=>string;color:string}[]=[
-  {key:'extincao',label:s=>s==='transito'?'Extinto':'Extinção',color:'#c6b49f'},
-  {key:'improcedente',label:()=>'Improcedente',color:'#e8b894'},
-  {key:'procedente',label:()=>'Procedente',color:'#d08960'},
+// Same swatches as Encerramentos' kinds: procedente ≈ DERROTA, extinção ≈ EXTINCAO, improcedente ≈ VITORIA.
+const OUTCOMES:{key:Outcome;label:(s:Stage)=>string}[]=[
+  {key:'extincao',label:s=>s==='transito'?'Extinto':'Extinção'},
+  {key:'improcedente',label:()=>'Improcedente'},
+  {key:'procedente',label:()=>'Procedente'},
 ];
-const PHASES:{key:'conhecimento'|Stage|'cumprimento';label:string;color:string}[]=[
-  {key:'conhecimento',label:'Fase de conhecimento',color:'#a64f34'},
-  {key:'sentenca',label:'Sentença',color:'#d08960'},
-  {key:'recursal',label:'Recursal',color:'#e8b894'},
-  {key:'transito',label:'Trânsito em julgado',color:'#c6b49f'},
-  {key:'cumprimento',label:'Cumprimento de sentença',color:'#eddcc9'},
-];
+const PHASES=[
+  {key:'conhecimento',label:'Fase de conhecimento',tone:0},
+  {key:'sentenca',label:'Sentença',tone:1},
+  {key:'recursal',label:'Recursal',tone:2},
+  {key:'transito',label:'Trânsito em julgado',tone:3},
+  {key:'cumprimento',label:'Cumprimento de sentença',tone:4},
+] as const;
 
 const cell=(stage:Stage,outcome:Outcome)=>`${stage}_${outcome}` as AndamentoKey;
 const hasValue=(s:CardState):s is Extract<CardState,{value:number}>=>s.kind==='certified'||s.kind==='uncertified';
@@ -68,23 +68,20 @@ const percent=(value:number)=>value.toFixed(1).replace('.',',')+'%';
 
 /** Sum of parts, only when every part carries a number. */
 type Total={kind:'loading'|'none'}|{kind:'value';value:number;partial:boolean};
-function total(states:CardState[]):Total{
+function sum(states:CardState[]):Total{
   if(states.some(s=>s.kind==='loading'))return {kind:'loading'};
   if(!states.length||!states.every(hasValue))return {kind:'none'};
   return {kind:'value',value:states.reduce((acc,s)=>acc+(s as {value:number}).value,0),partial:states.some(s=>s.kind==='uncertified')};
 }
-const totalText=(t:Total)=>t.kind==='value'?formatCount(t.value):'—';
-
-function Value({state}:{state:CardState}){
-  if(state.kind==='loading')return <MetricDots/>;
-  return <>{hasValue(state)?formatCount(state.value):'—'}</>;
+const asTotal=(s:CardState):Total=>s.kind==='loading'?{kind:'loading'}:hasValue(s)?{kind:'value',value:s.value,partial:s.kind==='uncertified'}:{kind:'none'};
+const show=(t:Total)=>t.kind==='loading'?<MetricDots/>:t.kind==='value'?formatCount(t.value):'—';
+const isPartial=(t:Total)=>t.kind==='value'&&t.partial;
+function percentOf(s:CardState,t:Total){
+  return hasValue(s)&&t.kind==='value'&&t.value>0?percent(s.value/t.value*100):'';
 }
-/** Only the honest, non-error tags. Request failures are reported once, by the page. */
-function StateTag({state,partialLabel}:{state:CardState|Total;partialLabel:string}){
-  if(state.kind==='uncertified'||(state.kind==='value'&&state.partial))
-    return <span className="mba-data-tag mba-data-tag--warn andamentos-tag">{partialLabel}</span>;
-  if(state.kind==='forbidden')return <span className="mba-data-tag mba-data-tag--auth andamentos-tag">sem acesso</span>;
-  return null;
+
+function Partial({on,label}:{on:boolean;label:string}){
+  return on?<span className="mba-data-tag mba-data-tag--warn andamentos-tag">{label}</span>:null;
 }
 
 type Props={
@@ -95,159 +92,124 @@ type Props={
 };
 
 export function AndamentosBoard({stateFor,onOpen,canOpen,partialLabel='não certificado'}:Props){
-  const st=(key:AndamentoKey)=>stateFor(key);
-  const openable=(key:AndamentoKey)=>{const s=st(key);return Boolean(onOpen)&&hasValue(s)&&(canOpen?canOpen(key,s):true);};
-  const stageTotal=(stage:Stage)=>total(OUTCOMES.map(o=>st(cell(stage,o.key))));
-
-  const kpis:{label:string;icon:LucideIcon;key?:AndamentoKey;total?:Total;hint:string}[]=[
-    {label:'Fase de conhecimento',icon:BookOpen,key:'fase_conhecimento',hint:'Processos ainda sem sentença'},
-    {label:'Sentença',icon:FileCheck2,total:stageTotal('sentenca'),hint:'Extinção, improcedente e procedente'},
-    {label:'Recursal',icon:Scale,total:stageTotal('recursal'),hint:'Extinção, improcedente e procedente'},
-    {label:'Trânsito em julgado',icon:Gavel,total:stageTotal('transito'),hint:'Extinto, improcedente e procedente'},
-    {label:'Cumprimento de sentença',icon:Gavel,key:'cumprimento_sentenca',hint:'Execução em curso'},
-  ];
-
-  const phaseStates:Record<string,Total|CardState>={
-    conhecimento:st('fase_conhecimento'),sentenca:stageTotal('sentenca'),recursal:stageTotal('recursal'),
-    transito:stageTotal('transito'),cumprimento:st('cumprimento_sentenca'),
+  const openable=(key:AndamentoKey)=>{const s=stateFor(key);return Boolean(onOpen)&&hasValue(s)&&(canOpen?canOpen(key,s):true);};
+  const stageStates=(stage:Stage)=>OUTCOMES.map(o=>stateFor(cell(stage,o.key)));
+  const phase:Record<typeof PHASES[number]['key'],Total>={
+    conhecimento:asTotal(stateFor('fase_conhecimento')),
+    sentenca:sum(stageStates('sentenca')),recursal:sum(stageStates('recursal')),transito:sum(stageStates('transito')),
+    cumprimento:asTotal(stateFor('cumprimento_sentenca')),
   };
-  const phaseValue=(s:Total|CardState)=>s.kind==='value'?s.value:hasValue(s as CardState)?(s as {value:number}).value:null;
-  const phaseRows=PHASES.map(p=>({...p,qty:phaseValue(phaseStates[p.key])}));
-  const phasesComplete=phaseRows.every(r=>r.qty!==null);
-  const phasesPartial=Object.values(phaseStates).some(s=>s.kind==='uncertified'||(s.kind==='value'&&s.partial));
-  const phasesLoading=Object.values(phaseStates).some(s=>s.kind==='loading');
-  const phaseSum=phaseRows.reduce((acc,r)=>acc+(r.qty??0),0);
+  const all=Object.values(phase);
+  const inPhases:Total=all.some(t=>t.kind==='loading')?{kind:'loading'}:all.every(t=>t.kind==='value')
+    ?{kind:'value',value:all.reduce((acc,t)=>acc+(t as {value:number}).value,0),partial:all.some(isPartial)}:{kind:'none'};
+  const totalText=(label:string,t:Total)=>label+': '+(t.kind==='loading'?'carregando':t.kind==='value'?formatCount(t.value)+(t.partial?', '+partialLabel:''):'valor não disponível');
 
-  const attention:{key:AndamentoKey;icon:LucideIcon;hint:string}[]=[
-    {key:'suspensao',icon:PauseCircle,hint:'Processos com andamento suspenso'},
-    {key:'pedido_bloqueio',icon:ShieldAlert,hint:'Pedidos de bloqueio de valores registrados'},
+  const mainCards:{label:string;icon:LucideIcon;total:Total;key?:AndamentoKey;aside?:string}[]=[
+    {label:'Fase de conhecimento',icon:BookOpen,total:phase.conhecimento,key:'fase_conhecimento',aside:phase.conhecimento.kind==='value'?'sem sentença':undefined},
+    ...STAGES.map(s=>{
+      const procedente=percentOf(stageStates(s.key)[2],phase[s.key]);
+      return {label:s.label,icon:s.icon,total:phase[s.key],aside:procedente?procedente+' procedente':undefined};
+    }),
   ];
-  const attentionMax=Math.max(1,...attention.map(a=>{const s=st(a.key);return hasValue(s)?s.value:0;}));
+  const compact:{key:AndamentoKey;label:string;attention?:boolean}[]=[
+    {key:'cumprimento_sentenca',label:'Cumprimento de sentença'},
+    {key:'suspensao',label:'Suspensos',attention:true},
+    {key:'pedido_bloqueio',label:'Pedido de bloqueio',attention:true},
+  ];
 
   return <>
-    <section className="closing-kpis closing-kpis-main andamentos-kpis" aria-label="Processos por fase">
-      {kpis.map(k=>{
-        const state=k.key?st(k.key):null;
-        const t=k.total;
-        const label=state?metricAriaLabel(k.label,state)
-          :k.label+': '+(t?.kind==='loading'?'carregando':t?.kind==='value'?totalText(t)+(t.partial?', '+partialLabel:''):'valor não disponível');
-        const open=k.key&&openable(k.key)?()=>onOpen!(k.key!):undefined;
-        const body=<>
-          <div className="closing-kpi-top"><span>{k.label}</span><k.icon size={15} strokeWidth={1.7}/></div>
-          <strong>{state?<Value state={state}/>:t?.kind==='loading'?<MetricDots/>:totalText(t!)}</strong>
-          <small className="andamentos-kpi-foot"><span>{k.hint}</span><StateTag state={state??t!} partialLabel={partialLabel}/></small>
+    <section className="mba-ruler andamentos-cards" aria-label="Processos por fase">
+      {mainCards.map(card=>{
+        const content=<>
+          <div className="closing-kpi-top"><span>{card.label}</span><card.icon size={15} strokeWidth={1.7}/></div>
+          <div className="closing-card-value"><strong>{show(card.total)}</strong>
+            {card.aside&&<span className="closing-card-aside">{card.aside}</span>}
+            <Partial on={isPartial(card.total)} label={partialLabel}/></div>
         </>;
-        return open
-          ?<button key={k.label} type="button" className="closing-kpi closing-kpi-button mba-metric-card" data-state={state?.kind}
-            aria-label={label+' — abrir relação de processos'} onClick={open}>{body}</button>
-          :<article key={k.label} className="closing-kpi mba-metric-card andamentos-kpi-static" data-state={state?.kind??t?.kind} aria-label={label}>{body}</article>;
+        return card.key&&openable(card.key)
+          ?<button key={card.label} type="button" className="closing-card mba-metric-card" data-state={stateFor(card.key).kind}
+            aria-label={metricAriaLabel(card.label,stateFor(card.key))+' — abrir relação de processos'} onClick={()=>onOpen!(card.key!)}>{content}</button>
+          :<div key={card.label} className="closing-card mba-metric-card" aria-label={totalText(card.label,card.total)}>{content}</div>;
       })}
-    </section>
-
-    <section className="closing-surface andamentos-outcomes" aria-label="Resultado por fase decisória">
-      <header className="closing-card-head andamentos-outcomes-head">
-        <h2>Resultado por fase decisória</h2>
-        <div className="andamentos-legend" aria-hidden="true">
-          {OUTCOMES.map(o=><span key={o.key}><i style={{background:o.color}}/>{o.key==='extincao'?'Extinção / Extinto':o.label('sentenca')}</span>)}
-        </div>
-      </header>
-      <div className="andamentos-stage-grid">
-        {STAGES.map(stage=>{
-          const t=stageTotal(stage.key);
-          const denominators=OUTCOMES.map(o=>st(cell(stage.key,o.key)));
-          const known=denominators.filter(hasValue).reduce((acc,s)=>acc+s.value,0);
-          return <article className="andamentos-stage" key={stage.key} aria-label={stage.label}>
-            <div className="andamentos-stage-head">
-              <div><strong>{stage.label}</strong><small>{stage.hint}</small></div>
-              <stage.icon size={15} strokeWidth={1.7}/>
-            </div>
-            <div className="andamentos-stage-total">
-              <strong>{t.kind==='loading'?<MetricDots/>:totalText(t)}</strong><span>processos</span>
-              <StateTag state={t} partialLabel={partialLabel}/>
-            </div>
-            <div className="andamentos-stage-bar" aria-hidden="true">
-              {OUTCOMES.map((o,i)=>{const s=denominators[i];return hasValue(s)&&known>0&&s.value>0
-                ?<i key={o.key} style={{width:s.value/known*100+'%',background:o.color}}/>:null;})}
-            </div>
-            <ul className="andamentos-stage-rows">
-              {OUTCOMES.map((o,i)=>{
-                const key=cell(stage.key,o.key);
-                const s=denominators[i];
-                const name=ANDAMENTO_LABELS[key];
-                const share=hasValue(s)&&known>0?percent(s.value/known*100):'';
-                const content=<>
-                  <i style={{background:o.color}}/>
-                  <span className="andamentos-row-name">{o.label(stage.key)}</span>
-                  <strong><Value state={s}/></strong>
-                  <small>{share}</small>
-                </>;
-                return <li key={key} data-state={s.kind} data-reasons={'reasons' in s&&s.reasons.length?s.reasons.join(' '):undefined}>
-                  {openable(key)
-                    ?<button type="button" className="andamentos-row" aria-label={metricAriaLabel(name,s)+' — abrir relação de processos'} onClick={()=>onOpen!(key)}>{content}</button>
-                    :<div className={'andamentos-row'+(s.kind==='uncertified'?' andamentos-row--partial':'')} aria-label={metricAriaLabel(name,s)}>{content}</div>}
-                </li>;
-              })}
-            </ul>
-          </article>;
-        })}
+      {compact.map(c=>{
+        const s=stateFor(c.key);
+        const t=asTotal(s);
+        const attention=c.attention&&t.kind==='value'&&t.value>0;
+        const content=<>
+          <div className="closing-kpi-top"><span>{c.label}</span><Partial on={isPartial(t)} label={partialLabel}/></div>
+          <div className="closing-card-value"><strong>{show(t)}</strong></div>
+        </>;
+        const cls='closing-card closing-card-compact mba-metric-card'+(attention?' is-attention':'');
+        return openable(c.key)
+          ?<button key={c.key} type="button" className={cls} data-state={s.kind}
+            aria-label={metricAriaLabel(c.label,s)+' — abrir relação de processos'} onClick={()=>onOpen!(c.key)}>{content}</button>
+          :<div key={c.key} className={cls} data-state={s.kind} aria-label={metricAriaLabel(c.label,s)}>{content}</div>;
+      })}
+      <div className="closing-card closing-card-compact mba-metric-card is-final" aria-label={totalText('Total nas fases',inPhases)}>
+        <div className="closing-kpi-top"><span>Total nas fases</span><Partial on={isPartial(inPhases)} label={partialLabel}/></div>
+        <div className="closing-card-value"><strong>{show(inPhases)}</strong></div>
       </div>
     </section>
 
-    <div className="closing-secondary-grid andamentos-secondary">
-      <section className="closing-surface closing-composition" aria-label="Distribuição por fase">
-        <header className="closing-card-head"><h2>Distribuição por fase</h2>
-          {phasesPartial&&phasesComplete&&<span className="mba-data-tag mba-data-tag--warn">{partialLabel}</span>}</header>
-        {phasesComplete&&phaseSum>0?<PhaseDonut rows={phaseRows.map(r=>({...r,qty:r.qty!}))} total={phaseSum}/>
-          :<p className="closing-nodata">{phasesLoading?'Carregando distribuição…':phasesComplete?'Nenhum processo publicado nas fases.':'Distribuição disponível quando todas as fases forem publicadas.'}</p>}
-      </section>
-      <section className="closing-surface andamentos-attention" aria-label="Situações de atenção">
-        <header className="closing-card-head"><h2>Situações de atenção</h2></header>
-        <div className="closing-staff">
-          {attention.map(a=>{
-            const s=st(a.key);
-            const name=ANDAMENTO_LABELS[a.key];
-            const row=<>
-              <span className="closing-avatar"><a.icon size={14} strokeWidth={1.8}/></span>
-              <div className="closing-staff-name"><strong>{name}</strong><small>{a.hint}</small></div>
-              <div className="closing-rail"><i style={{width:hasValue(s)?s.value/attentionMax*100+'%':'0%'}}/></div>
-              <b><Value state={s}/></b>
-            </>;
-            return openable(a.key)
-              ?<button type="button" key={a.key} className="closing-staff-row andamentos-attention-row" data-state={s.kind}
-                aria-label={metricAriaLabel(name,s)+' — abrir relação de processos'} onClick={()=>onOpen!(a.key)}>{row}</button>
-              :<div key={a.key} className="closing-staff-row andamentos-attention-row" data-state={s.kind} aria-label={metricAriaLabel(name,s)}>{row}</div>;
+    <div className="mba-ruler andamentos-panels">
+      <section className="mba-panel mba-span-2 andamentos-outcomes" aria-label="Resultado por fase decisória">
+        <header className="closing-card-head">
+          <h2>Resultado por fase decisória</h2>
+          <span className="andamentos-legend" aria-hidden="true">
+            {OUTCOMES.map(o=><span key={o.key}><i className={'closing-swatch outcome-'+o.key}/>{o.key==='extincao'?'Extinção':o.label('sentenca')}</span>)}
+          </span>
+        </header>
+        <div className="mba-panel-body andamentos-stages">
+          {STAGES.map(stage=>{
+            const states=stageStates(stage.key);
+            const t=phase[stage.key];
+            return <article key={stage.key} className="andamentos-stage" aria-label={totalText(stage.label,t)}>
+              <div className="andamentos-stage-head"><span>{stage.label}</span>
+                <span className="andamentos-stage-total"><Partial on={isPartial(t)} label={partialLabel}/><strong>{show(t)}</strong></span></div>
+              <div className="closing-stack" aria-hidden="true">
+                {OUTCOMES.map((o,i)=>{const s=states[i];return hasValue(s)&&s.value>0?<i key={o.key} className={'outcome-'+o.key} style={{flexGrow:s.value}}/>:null;})}
+              </div>
+              <div className="andamentos-outcome-row">
+                {OUTCOMES.map((o,i)=>{
+                  const key=cell(stage.key,o.key);
+                  const s=states[i];
+                  const body=<>
+                    <span className={'closing-swatch outcome-'+o.key} aria-hidden="true"/>
+                    <span className="closing-aging-label">{o.label(stage.key)}</span>
+                    <strong>{show(asTotal(s))}</strong><b>{percentOf(s,t)}</b>
+                  </>;
+                  const reasons='reasons' in s&&s.reasons.length?s.reasons.join(' '):undefined;
+                  return openable(key)
+                    ?<button key={key} type="button" className="closing-aging-item andamentos-outcome" data-state={s.kind} data-reasons={reasons}
+                      aria-label={metricAriaLabel(ANDAMENTO_LABELS[key],s)+' — abrir relação de processos'} onClick={()=>onOpen!(key)}>{body}</button>
+                    :<div key={key} className="closing-aging-item andamentos-outcome" data-state={s.kind} data-reasons={reasons}
+                      aria-label={metricAriaLabel(ANDAMENTO_LABELS[key],s)}>{body}</div>;
+                })}
+              </div>
+            </article>;
           })}
         </div>
-        <p className="andamentos-attention-note">Suspensões e pedidos de bloqueio coexistem com a fase do processo e não entram na distribuição.</p>
+      </section>
+
+      <section className="mba-panel mba-span-2 andamentos-phases" aria-label="Distribuição por fase">
+        <header className="closing-card-head">
+          <h2>Distribuição por fase</h2>
+          {inPhases.kind==='value'&&<span className="closing-chip">{inPhases.partial?'Parcial':formatCount(inPhases.value)+' processos'}</span>}
+        </header>
+        {inPhases.kind==='value'&&inPhases.value>0?<>
+          <div className="closing-stack closing-stack-lg" role="img" aria-label="Distribuição de processos por fase">
+            {PHASES.map(p=>{const t=phase[p.key];return t.kind==='value'&&t.value>0?<i key={p.key} className={'phase-'+p.tone} style={{flexGrow:t.value}}/>:null;})}
+          </div>
+          <div className="closing-kind-list">
+            {PHASES.map(p=>{const v=(phase[p.key] as {value:number}).value;return <div key={p.key} className="closing-kind andamentos-kind">
+              <span className={'closing-swatch phase-'+p.tone} aria-hidden="true"/>
+              <span className="closing-kind-name">{p.label}</span>
+              <strong>{formatCount(v)}</strong><small>{percent(v/inPhases.value*100)}</small>
+            </div>;})}
+          </div>
+          <p className="andamentos-note">Suspensões e pedidos de bloqueio coexistem com a fase do processo e não entram nesta soma.</p>
+        </>:<p className="closing-nodata">{inPhases.kind==='loading'?'Carregando distribuição…':inPhases.kind==='value'?'Nenhum processo publicado nas fases.':'Distribuição disponível quando todas as fases forem publicadas.'}</p>}
       </section>
     </div>
   </>;
-}
-
-function PhaseDonut({rows,total}:{rows:{key:string;label:string;color:string;qty:number}[];total:number}){
-  const circumference=2*Math.PI*53;
-  let cursor=0;
-  const segments=rows.filter(r=>r.qty>0).map(r=>{
-    const length=r.qty/total*circumference;
-    const seg={...r,length,offset:-cursor};
-    cursor+=length;
-    return seg;
-  });
-  return <div className="closing-composition-donut">
-    <div className="closing-donut-wrap">
-      <svg className="closing-donut" viewBox="0 0 146 146" role="img" aria-label="Distribuição de processos por fase">
-        <circle cx="73" cy="73" r="53" fill="none" stroke="#edf0f3" strokeWidth="18"/>
-        {segments.map(seg=><circle key={seg.key} cx="73" cy="73" r="53" fill="none" stroke={seg.color} strokeWidth="18"
-          strokeDasharray={seg.length+' '+(circumference-seg.length)} strokeDashoffset={seg.offset} transform="rotate(-90 73 73)"
-          className="andamentos-donut-slice"><title>{seg.label}: {formatCount(seg.qty)} ({percent(seg.qty/total*100)})</title></circle>)}
-      </svg>
-      <div className="closing-donut-center"><strong>{formatCount(total)}</strong><span>Processos</span></div>
-    </div>
-    <div className="closing-donut-legend">
-      {rows.map(r=><div key={r.key} className="closing-donut-legend-item andamentos-legend-item">
-        <i style={{background:r.color}}/><span className="closing-donut-name">{r.label}</span>
-        <strong>{formatCount(r.qty)}</strong><small>{percent(r.qty/total*100)}</small>
-      </div>)}
-    </div>
-  </div>;
 }
