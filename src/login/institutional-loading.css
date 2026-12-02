@@ -41,7 +41,7 @@ body.mba-auth-transition-hold .login-screen {visibility:hidden!important}
 }
 /* 1. O símbolo sobe de baixo para cima, como se fosse impresso. */
 #login-transition-root .mba-loading-mark {
-  width:76px;height:46px;
+  width:clamp(140px,16vw,200px);aspect-ratio:90/54;height:auto;
   animation:mba-loading-mark .8s cubic-bezier(.2,.7,.2,1) both;
 }
 #login-transition-root .mba-loading-mark img {
