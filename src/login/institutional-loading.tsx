@@ -1,166 +1,59 @@
 import { useEffect, useState } from 'react';
-import { BRAZIL_STATES, BRAZIL_VIEWBOX, OFFICE_CITIES, type OfficeCity } from './brazil-geography';
 
-/** Full-screen institutional experience shared by login and portfolio-switch reload. */
-export const OFFICE_SWITCH_MS = 2000;
-const LAST_SCENE = 3;
+/** Full-screen loading shared by the Microsoft sign-in redirect and the portfolio-switch reload. */
+export const STATUS_STEP_MS = 1200;
 
-/** Auth bootstrap freezes a random scene before React is mounted. */
-function readSelectedScene(): number {
-  const current = (window as Window & { MBA_INSTITUTIONAL_LOGIN_SCENE?: number }).MBA_INSTITUTIONAL_LOGIN_SCENE;
-  if (typeof current === 'number' && Number.isInteger(current) && current >= 0 && current <= LAST_SCENE) return current;
-  return Math.floor(Math.random() * (LAST_SCENE + 1));
+type LoadingContext = { portfolioSwitch: boolean; portfolioLabel: string };
+
+/** auth.js consumes the portfolio-switch marker before React mounts and exposes it here. */
+function readContext(): LoadingContext {
+  const current = (window as Window & { MBA_INSTITUTIONAL_LOADING?: Partial<LoadingContext> }).MBA_INSTITUTIONAL_LOADING;
+  return {
+    portfolioSwitch: current?.portfolioSwitch === true,
+    portfolioLabel: typeof current?.portfolioLabel === 'string' ? current.portfolioLabel : '',
+  };
 }
 
-function readOfficeStart(): number {
-  const current = (window as Window & { MBA_INSTITUTIONAL_LOGIN_OFFICE_START?: number }).MBA_INSTITUTIONAL_LOGIN_OFFICE_START;
-  if (typeof current === 'number' && Number.isInteger(current) && current >= 0 && current < OFFICE_CITIES.length) return current;
-  return Math.floor(Math.random() * OFFICE_CITIES.length);
-}
-
-function BrazilPresence({ city }: { city: OfficeCity }) {
-  return (
-    <div className="mba-storyboard-map-layout">
-      <div className="mba-storyboard-map-frame">
-        <svg viewBox={BRAZIL_VIEWBOX} className="mba-storyboard-brazil-svg"
-          role="img" aria-label="Mapa do Brasil com os estados e seis localidades do escritório">
-          <g className="mba-storyboard-states">
-            {BRAZIL_STATES.map(state => (
-              <path key={state.uf} d={state.path}
-                className={[
-                  'mba-storyboard-state',
-                  OFFICE_CITIES.some(office => office.uf === state.uf) ? 'has-office' : '',
-                  state.uf === city.uf ? 'is-selected' : '',
-                ].filter(Boolean).join(' ')} />
-            ))}
-          </g>
-          <g className="mba-storyboard-location-markers">
-            {OFFICE_CITIES.map(office => (
-              <g key={office.id} className={'mba-storyboard-location' + (office.id === city.id ? ' is-selected' : '')}>
-                <circle className="mba-storyboard-marker-halo" cx={office.x} cy={office.y} r="9" />
-                <circle className="mba-storyboard-marker-center" cx={office.x} cy={office.y} r="4.2" />
-              </g>
-            ))}
-          </g>
-        </svg>
-      </div>
-    </div>
-  );
-}
-
-function ProcessJourney() {
-  return (
-    <div className="mba-storyboard-journey">
-      {[
-        { title: 'Cadastro', description: 'Organização e identificação' },
-        { title: 'Operação', description: 'Execução e acompanhamento' },
-        { title: 'Jurimetria', description: 'Análise e indicadores' },
-        { title: 'Encerramentos', description: 'Consolidação dos resultados' },
-      ].map((step, index) => (
-        <div key={step.title} className="mba-storyboard-journey-step" style={{ animationDelay: `${index * 150}ms` }}>
-          <span className="mba-storyboard-journey-node" aria-hidden="true" />
-          <div>
-            <strong>{step.title}</strong>
-            <small>{step.description}</small>
-          </div>
-        </div>
-      ))}
-    </div>
-  );
+function statusLines({ portfolioSwitch, portfolioLabel }: LoadingContext): [string, string] {
+  if (portfolioSwitch) {
+    return [
+      portfolioLabel ? `Abrindo ${portfolioLabel}` : 'Trocando de carteira',
+      'Carregando os dados da carteira',
+    ];
+  }
+  return ['Validando seu acesso', 'Preparando seu espaço'];
 }
 
 export function InstitutionalLoading({ visible }: { visible: boolean }) {
-  // Keep a single, randomly chosen scene for the entire loading event.
-  const [scene] = useState(readSelectedScene);
-  const [cityIndex, setCityIndex] = useState(readOfficeStart);
+  const [context] = useState(readContext);
+  const [step, setStep] = useState(0);
+  const lines = statusLines(context);
 
   useEffect(() => {
-    if (!visible || scene !== 1) return;
-    setCityIndex(readOfficeStart());
-    const timer = window.setInterval(() => {
-      setCityIndex(index => (index + 1) % OFFICE_CITIES.length);
-    }, OFFICE_SWITCH_MS);
-    return () => window.clearInterval(timer);
-  }, [visible, scene]);
-
-  const city = OFFICE_CITIES[cityIndex];
+    if (!visible) { setStep(0); return; }
+    const timer = window.setTimeout(() => setStep(1), STATUS_STEP_MS);
+    return () => window.clearTimeout(timer);
+  }, [visible]);
 
   return (
     <div className={'mba-auth-transition' + (visible ? ' is-visible' : '')}
       role="status" aria-live="polite" aria-hidden={!visible}
-      data-testid="auth-transition" data-storyboard-scene={scene}>
-      <div className="mba-storyboard">
-        <header className="mba-storyboard-header" aria-label="Mascarenhas Barbosa — Backoffice">
-          <div className="mba-storyboard-brand">
-            <strong>Mascarenhas Barbosa</strong>
-            <small>BACKOFFICE</small>
-          </div>
-        </header>
-
-        <main className="mba-storyboard-main">
-          {scene === 0 && (
-            <section className="mba-storyboard-slide mba-storyboard-history" aria-label="História">
-              <div className="mba-storyboard-copy">
-                <h1>58 anos de trajetória.</h1>
-                <p>Fundado em 1968, em Campo Grande. Uma história que continua evoluindo.</p>
-              </div>
-              <div className="mba-storyboard-history-visual" aria-hidden="true">
-                <div className="mba-storyboard-year">1968</div>
-                <div className="mba-storyboard-history-line"><span /></div>
-                <div className="mba-storyboard-history-years"><span>1968</span><span>2026</span></div>
-              </div>
-            </section>
-          )}
-
-          {scene === 1 && (
-            <section className="mba-storyboard-slide mba-storyboard-presence" aria-label="Presença nacional">
-              <div className="mba-storyboard-copy">
-                <h1>Presença nacional.</h1>
-                <p>Estamos distribuídos em diferentes regiões do Brasil.</p>
-                <div className="mba-storyboard-presence-meta">
-                  <div className="mba-storyboard-presence-stat"><strong>06</strong><span>localidades no Brasil</span></div>
-                  <div className="mba-storyboard-location-label" aria-live="off">
-                    <span>{city.kind} · {city.uf}</span>
-                    <strong>{city.name}</strong>
-                    <small>{city.region}</small>
-                  </div>
-                  <div className="mba-storyboard-offices" aria-label="Localidades">
-                    {OFFICE_CITIES.map(office => (
-                      <span key={office.id} className={'mba-storyboard-office' + (office.id === city.id ? ' is-selected' : '')}>
-                        {office.name}<small>{office.uf}</small>
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              </div>
-              <BrazilPresence city={city} />
-            </section>
-          )}
-
-          {scene === 2 && (
-            <section className="mba-storyboard-slide mba-storyboard-scale" aria-label="Backoffice">
-              <div className="mba-storyboard-copy">
-                <div className="mba-storyboard-scale-number">60.000<span>+</span></div>
-                <h1>processos no Backoffice.</h1>
-                <p>Do cadastro à jurimetria e ao encerramento, conectamos a operação ponta a ponta.</p>
-              </div>
-              <ProcessJourney />
-            </section>
-          )}
-
-          {scene === 3 && (
-            <section className="mba-storyboard-slide mba-storyboard-vision" aria-label="Visão">
-              <h1>Ideias que se transformam em <em>produtos.</em></h1>
-              <p>Produtos que impactam dezenas de milhares de processos.</p>
-            </section>
-          )}
-        </main>
-
-        <footer className="mba-storyboard-footer">
-          <div className="mba-auth-loading-dots" aria-hidden="true"><span/><span/><span/></div>
-          <p>Preparando seu espaço…</p>
-        </footer>
-      </div>
+      data-testid="auth-transition" data-loading-context={context.portfolioSwitch ? 'portfolio' : 'login'}>
+      {visible ? <div className="mba-loading">
+        <div className="mba-loading-mark" aria-hidden="true">
+          <svg viewBox="2 2 86 49" fill="#B97A58" xmlns="http://www.w3.org/2000/svg" focusable="false" aria-hidden="true">
+            <path d="M4.5 3H14.5L22 12.5L17 19.5Z" />
+            <path d="M3 43L30 4.8L45.3 23.2L59.3 4.8L64 12.5L45.3 40L30 21.4L17.2 40.5Q24 45 31.3 40.5L25 32L30 24.5L44.7 43Q24 57.2 3 43Z" />
+            <path d="M45.8 43L73.1 3H84L59.6 40.5Q66.7 45 74 40.5L67.7 31L73 24L86.5 43Q66 57.2 45.8 43Z" />
+          </svg>
+        </div>
+        <div className="mba-loading-brand">
+          <strong>Mascarenhas Barbosa</strong>
+          <small>BACKOFFICE</small>
+        </div>
+        <div className="mba-loading-track" aria-hidden="true"><span /></div>
+        <p key={step} className={'mba-loading-status' + (step === 0 ? ' is-first' : '')}>{lines[step]}</p>
+      </div> : null}
     </div>
   );
 }
