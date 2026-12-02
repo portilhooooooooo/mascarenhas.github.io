@@ -149,6 +149,7 @@ const CARD_LABELS: Record<ClosingCard, string> = {
   analisados: 'Analisados', acuracia: 'Acurácia', aptidoes: 'Aptidões',
   benner: 'Andamentos Benner', meta: 'Meta', motivo: 'Motivo derrota',
 };
+const accuracyLabel=(value?:string|null)=>({VITORIA:'Vitória',DERROTA:'Derrota',DERROTA_VOLUNTARIA:'Derrota voluntária',ACORDO:'Acordo',EXTINCAO:'Extinção',dismissed_on_merits:'Improcedência',extinguished_without_merits:'Extinção',upheld:'Procedência',partial:'Parcial',granted:'Provimento',denied:'Desprovimento',not_heard:'Não conhecimento'} as Record<string,string>)[value||'']||value||'—';
 const closingCnj = (value: string) => {
   const digits = String(value || '').replace(/\D/g, '');
   return digits.length === 20
@@ -234,7 +235,7 @@ function ClosingDetailsDialog({kind,onClose,inicio,fim,tipo,tipoRecorte,escritor
             <Download size={15}/>CSV
           </button>
         </div>
-        <p className="closing-dialog-source">{kind==='acuracia'?'Classificação original × resultado jurídico validado. Revisões e categorias não comparáveis não entram no percentual.':
+        <p className="closing-dialog-source">{kind==='acuracia'?'Classificação original × resultado jurídico validado. Compara o resultado do mesmo ato judicial, independentemente da aptidão. Casos sem vínculo inequívoco não entram no percentual.':
           kind==='analisados' ? 'Análises humanas do período selecionado' : 'Aptidões deduplicadas do período selecionado.'}</p>
         {error && <p className="closing-error" role="alert">{error}</p>}
         <div className="closing-dialog-table-wrap">
@@ -242,11 +243,8 @@ function ClosingDetailsDialog({kind,onClose,inicio,fim,tipo,tipoRecorte,escritor
             <thead><tr><th>CNJ</th><th>{kind==='acuracia'?'Classificador':'Pasta'}</th>{kind==='acuracia'&&<th>Validado</th>}<th>{kind==='acuracia'?'Comparação':'Classificação'}</th><th>Analista</th><th>{kind==='analisados'||kind==='acuracia'||kind==='aptidoes'?'Analisado em':'Benner'}</th></tr></thead>
             <tbody>{items.map(row=><tr key={row.cnj}>
               <td><strong>{closingCnj(row.cnj)}</strong></td>
-              <td>{kind==='acuracia'?(row as ClosingCase & {classificador_originario?:string|null}).classificador_originario||'—':row.pasta||'—'}</td>
-              {kind==='acuracia'&&<td>{({
-                VITORIA:'Vitória', DERROTA:'Derrota', DERROTA_VOLUNTARIA:'Derrota voluntária',
-                ACORDO:'Acordo', EXTINCAO:'Extinção',
-              } as Record<string,string>)[(row as ClosingCase & {classificacao_validada?:string|null}).classificacao_validada||'']||'—'}</td>}
+              <td>{kind==='acuracia'?accuracyLabel((row as ClosingCase & {classificador_originario?:string|null}).classificador_originario):row.pasta||'—'}</td>
+              {kind==='acuracia'&&<td>{accuracyLabel((row as ClosingCase & {classificacao_validada?:string|null}).classificacao_validada)}</td>}
               <td>{kind==='acuracia'?((row as ClosingCase & {concorda_originario?:boolean|null}).concorda_originario===true?'Corresponde':
                 (row as ClosingCase & {concorda_originario?:boolean|null}).concorda_originario===false?'Diverge':'Não comparável'):row.tipo_validado||'—'}</td>
               <td>{row.analista_id || '—'}</td>
@@ -275,7 +273,7 @@ function Metrics({ dados, agingMensal, analises, posicaoBenner, motivosPendentes
 }) {
   const aptos=dados?.etapas?.total;
   const accuracy=analises?.acuracia_originaria;
-  const accuracyReady=accuracy?.metodologia==='classificacao_validada_v2';
+  const accuracyReady=accuracy?.metodologia==='classificacao_validada_v2'||accuracy?.metodologia==='judicial_semantic_v1';
   const target=agingMensal?.meta_mensal?.target ?? null;
   const confirmed=agingMensal?.encerrados_confirmados ?? null;
   const goalPercent=target && confirmed!==null ? Math.max(0,Math.min(100,confirmed / target * 100)) : null;
