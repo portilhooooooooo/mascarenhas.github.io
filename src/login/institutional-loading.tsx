@@ -45,7 +45,7 @@ export function InstitutionalLoading({ visible }: { visible: boolean }) {
         </div>
         <div className="mba-loading-brand">
           <strong>Mascarenhas Barbosa</strong>
-          <small>CENTRAL DE PRODUTOS</small>
+          <small>BACKOFFICE</small>
         </div>
         <div className="mba-loading-track" aria-hidden="true"><span /></div>
         <p key={step} className={'mba-loading-status' + (step === 0 ? ' is-first' : '')}>{lines[step]}</p>

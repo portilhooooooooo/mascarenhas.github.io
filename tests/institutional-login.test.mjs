@@ -20,7 +20,8 @@ const cssRules = styles.replace(/\/\*[\s\S]*?\*\//g, '');
 // One loading screen for both flows: brand mark, serif name, copper sweep and status.
 assert.match(storyboard, /mba-loading-mark[\s\S]*favicon-copper\.svg/);
 assert.match(storyboard, /Mascarenhas Barbosa/);
-assert.match(storyboard, /CENTRAL DE PRODUTOS/);
+assert.match(storyboard, /<small>BACKOFFICE<\/small>/);
+assert.doesNotMatch(storyboard, /CENTRAL DE PRODUTOS/);
 assert.match(storyboard, /mba-loading-track/);
 for (const text of ['Validando seu acesso', 'Preparando seu espaço', 'Trocando de carteira', 'Carregando os dados da carteira']) {
   assert.ok(storyboard.includes(text), `Missing status: ${text}`);
