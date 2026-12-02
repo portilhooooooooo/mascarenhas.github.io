@@ -50,7 +50,8 @@ const ui = readFileSync(new URL('../src/dashboard/EncerramentosPage.tsx', import
 assert.ok(!ui.includes('regularAgingGoals(counts,total)'));
 assert.ok(ui.includes('agingMensal?.meta_mensal'));
 assert.ok(ui.includes('agingMensal?.encerrados_confirmados'));
-assert.ok(ui.includes('Meta mensal (5%)'));
+assert.ok(ui.includes('<span>Meta mensal</span>'));
+assert.ok(!ui.includes('Meta mensal (5%)'));
 assert.ok(ui.includes('Baixas não aferidas'));
 assert.ok(ui.includes('closing-aging-target'));
 assert.ok(ui.includes('closing-aging-cards'));
