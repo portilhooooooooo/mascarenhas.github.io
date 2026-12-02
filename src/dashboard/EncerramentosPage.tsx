@@ -295,38 +295,38 @@ function Metrics({ dados, agingMensal, analises, posicaoBenner, motivosPendentes
     {cards.map(card=>card.key==='meta'
       ? <button className="closing-kpi closing-kpi-button closing-goal-kpi" type="button" key={card.key}
           onClick={()=>document.getElementById('closing-aging-target')?.scrollIntoView({behavior:'smooth',block:'center'})}
-          aria-label={'Meta: '+card.value+'. Ver meta mensal e distribuição por aging'}>
+          aria-label={'Meta: '+(card.value==='—'?num(0):card.value)+'. Ver meta mensal e distribuição por aging'}>
           <span className="closing-goal-kpi-title">Meta mensal (5%)</span>
           <svg viewBox="0 0 104 57" className="closing-gauge" aria-hidden="true">
             <path d="M 9 49 A 43 43 0 0 1 95 49" stroke="var(--closing-gauge-track)" strokeWidth="9" strokeLinecap="round" fill="none"/>
             <path d="M 9 49 A 43 43 0 0 1 95 49" stroke="var(--closing-gauge-fill)" strokeWidth="9" strokeLinecap="round" fill="none"
               strokeDasharray={Math.PI*43} strokeDashoffset={(1-(goalPercent??0)/100)*Math.PI*43}/>
           </svg>
-          <strong className="closing-gauge-value">{loading && card.value==='—'?<MetricDots/>:card.value}</strong>
+          <strong className="closing-gauge-value">{loading && card.value==='—'?<MetricDots/>:(card.value==='—'?num(0):card.value)}</strong>
         </button>
       : <button className="closing-kpi closing-kpi-button mba-metric-card" type="button"
           key={card.key} disabled={(card.key==='acuracia'&&!accuracyReady)||['benner','motivo'].includes(card.key)}
           onClick={()=>onOpen(card.key)}
           title={escritorio && card.key==='benner'?'Quantidade de andamentos históricos para o escritório e período selecionados. Fila não disponível neste recorte.':
             card.key==='acuracia'&&!accuracyReady?'Acurácia indisponível até o backend publicar a metodologia V2.':
-            card.key==='acuracia'?'Acertos do classificador entre '+num(accuracy?.avaliados??0)+' análises com resultado jurídico comparável; '+num(accuracy?.nao_avaliados??0)+' sem comparação válida.':
+            card.key==='acuracia'?(accuracy?.avaliados?'Acertos do classificador entre '+num(accuracy?.avaliados??0)+' análises com resultado jurídico comparável; '+num(accuracy?.nao_avaliados??0)+' sem comparação válida.':'Sem comparações válidas; 0% exibido apenas como padrão visual.'):
             card.key==='motivo'?'Andamentos de derrota confirmados sem motivo cadastrado. Fluxo ainda não iniciado.':
             card.key==='benner' ? 'Lançamentos de aptidão ainda não iniciados.' :
             card.key==='aptidoes' ? 'Aptidões consolidadas, sem duplicidade de CNJ; não representam baixas efetivas.' : undefined}
-          aria-label={CARD_LABELS[card.key]+': '+card.value+'. Ver relação'}>
+          aria-label={CARD_LABELS[card.key]+': '+(card.value==='—'?(card.key==='acuracia'?percent(0):num(0)):card.value)+'. Ver relação'}>
           <div className="closing-kpi-top"><span>{CARD_LABELS[card.key]}</span><card.icon size={15} strokeWidth={1.7}/></div>
-          <strong>{loading && card.value==='—'?<MetricDots/>:card.value}</strong>
+          <strong>{loading && card.value==='—'?<MetricDots/>:(card.value==='—'?(card.key==='acuracia'?percent(0):num(0)):card.value)}</strong>
         </button>)}
     <button className="closing-kpi closing-kpi-button mba-metric-card closing-ticket-kpi" type="button"
       onClick={()=>setTicketDetailsOpen(true)}
-      aria-label={'Ticket médio esperado: '+(expectedTicket === null ? 'indisponível' : currency(expectedTicket))+'. Ver metodologia'}>
+      aria-label={'Ticket médio esperado: '+(currency(expectedTicket ?? 0))+'. Ver metodologia'}>
       <div className="closing-kpi-top"><span>Ticket médio esperado</span><Wallet size={15} strokeWidth={1.7}/></div>
-      <strong>{expectedTicket === null ? (loading?<MetricDots/>:'—') : currency(expectedTicket)}</strong>
+      <strong>{expectedTicket === null ? (loading?<MetricDots/>:currency(0)) : currency(expectedTicket)}</strong>
     </button>
     {ticketDetailsOpen && <div className="closing-dialog-backdrop" onMouseDown={event=>{if(event.target===event.currentTarget)setTicketDetailsOpen(false);}}>
       <section className="closing-ticket-dialog" role="dialog" aria-modal="true" aria-label="Ticket médio esperado">
         <header><h2>Ticket médio esperado</h2><button type="button" onClick={()=>setTicketDetailsOpen(false)} aria-label="Fechar detalhes"><X size={18}/></button></header>
-        <strong>{expectedTicket === null ? '—' : currency(expectedTicket)}</strong>
+        <strong>{currency(expectedTicket ?? 0)}</strong>
         <p>Média dos valores pagos em derrotas e acordos. Indicador postergado até o início dos lançamentos.</p>
         <span>Amostra: {dados?.indicadores?.ticket_amostra == null ? 'indisponível' : num(historicalSample)+' registros com valor pago'}.</span>
         <small>Não representa faturamento, antecipação de parcelas ou valor garantido de recebimento.</small>
