@@ -17,8 +17,12 @@ const auth = read('auth.js');
 const portfolioSwitcher = read('src/dashboard/PortfolioSwitcher.tsx');
 const cssRules = styles.replace(/\/\*[\s\S]*?\*\//g, '');
 
-// One loading screen for both flows: brand mark, serif name, copper sweep and status.
-assert.match(storyboard, /mba-loading-mark[\s\S]*favicon-copper\.svg/);
+// One loading screen for both flows: vector mark, institutional sans, copper sweep and status.
+assert.match(storyboard, /mba-loading-mark[\s\S]*<svg viewBox="2 2 86 49" fill="#B97A58"/);
+assert.doesNotMatch(storyboard, /favicon-copper\.svg|data:image|<image\b/);
+assert.match(cssRules, /\.mba-loading-mark\s*\{[^}]*width:clamp\(200px,24vw,300px\)/);
+assert.match(cssRules, /\.mba-loading-brand\s*\{[^}]*margin-top:8px/);
+assert.match(cssRules, /\.mba-loading-brand strong\s*\{[^}]*font-family:"Instrument Sans",Inter/);
 assert.match(storyboard, /Mascarenhas Barbosa/);
 assert.match(storyboard, /<small>BACKOFFICE<\/small>/);
 assert.doesNotMatch(storyboard, /CENTRAL DE PRODUTOS/);
