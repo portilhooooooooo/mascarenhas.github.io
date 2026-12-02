@@ -18,6 +18,6 @@ test('drilldown displays the classifier, the legal result and their comparison',
 
 test('não mostra a antiga acurácia antes de o backend sinalizar metodologia V2',()=>{
   assert.match(source,/accuracy\?\.metodologia==='classificacao_validada_v2'/);
-  assert.match(source,/disabled=\{card.key==='acuracia'&&!accuracyReady\}/);
+  assert.match(source,/disabled=\{\(card.key==='acuracia'&&!accuracyReady\)/);
   assert.match(source,/value:accuracyReady && accuracy\?\.percentual!=null/);
 });
