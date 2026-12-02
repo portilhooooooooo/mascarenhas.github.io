@@ -36,7 +36,9 @@ import {
 import { LiminarRenderer } from './LiminarRenderer';
 import { ProtocolCollectionRenderer } from './ProtocolCollectionRenderer';
 import { CreateTaskModal } from './CreateTaskModal';
-import { runtimeScope } from './runtimeQueries';
+import { runtimeQueries, runtimeScope } from './runtimeQueries';
+import { loadWorkspaceLists } from './workspaceLists';
+import { readWorkspaceProcesses, WORKSPACE_BATCH_SIZE } from './workspaceProcesses';
 import { TaskResults } from './TaskResults';
 import { AssignmentsBoard } from './AssignmentsBoard';
 import { ProcessHeading, TaskBrief } from './TaskExecution';
@@ -163,7 +165,10 @@ export function TasksApp() {
   const processCache = useRef(new Map<string, TaskProcess[]>());
   const inFlight = useRef(new Map<string, Promise<TaskProcess[]>>());
   const refreshGeneration = useRef(0);
+  const processEpoch = useRef(0);
+  const [hydrationRevision, setHydrationRevision] = useState(0);
   const lastSuccessfulTaskLoad = useRef(0);
+  const prefetchedIdentity = useRef<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [tab, setTab] = useState<'management' | 'execution' | 'results'>(currentTaskTab);
@@ -260,8 +265,11 @@ export function TasksApp() {
       const defaultScope = next?.is_master_admin || next?.permissions?.['tasks.view_others'] === true ? 'all' : 'mine';
       refreshGeneration.current += 1;
       lastSuccessfulTaskLoad.current = 0;
+      prefetchedIdentity.current = null;
+      processEpoch.current += 1;
       processCache.current.clear();
       inFlight.current.clear();
+      setHydrationRevision(v => v + 1);
       setTasks([]);
       setVisibleTasks([]);
       setAssigneeTotals([]);
@@ -297,11 +305,13 @@ export function TasksApp() {
     };
     window.addEventListener('mba:portfolio-changed', onPortfolioChanged);
     window.addEventListener('mba:authenticated', onAuth);
+    window.addEventListener('mba:profile-ready', onAuth);
     window.addEventListener('mba:session-expired', onExpired);
     window.addEventListener('mba:logged-out', onExpired);
     return () => {
       window.removeEventListener('mba:portfolio-changed', onPortfolioChanged);
       window.removeEventListener('mba:authenticated', onAuth);
+      window.removeEventListener('mba:profile-ready', onAuth);
       window.removeEventListener('mba:session-expired', onExpired);
       window.removeEventListener('mba:logged-out', onExpired);
     };
@@ -316,13 +326,14 @@ export function TasksApp() {
     if (inFlight.current.has(task.id)) return inFlight.current.get(task.id)!;
 
     const scopeIdentity=runtimeScope();
+    const epoch = processEpoch.current;
     const sessionUserId = user?.id;
     const scope = assigneeScopeRef.current;
     const assignee = scope === 'mine' ? sessionUserId : scope === 'all' ? null : scope;
     const query = `?active_only=1${assignee ? `&assignee_id=${encodeURIComponent(assignee)}` : ''}`;
     const promise = apiRequest(`/api/tasks/${task.id}/processes${query}`)
       .then(rows => {
-        if (scopeIdentity!==runtimeScope() || mbaWindow.MBA_CURRENT_USER?.id !== sessionUserId || assigneeScopeRef.current !== scope) return [];
+        if (epoch !== processEpoch.current || scopeIdentity!==runtimeScope() || mbaWindow.MBA_CURRENT_USER?.id !== sessionUserId || assigneeScopeRef.current !== scope) return [];
         const list = (Array.isArray(rows) ? rows : []).filter(process => canViewTeam || processAssignedToUser(task, process, user, manager));
         processCache.current.set(task.id, list);
         setProcessVersion(value => value + 1);
@@ -333,14 +344,47 @@ export function TasksApp() {
     return promise;
   }, [user, manager, canViewTeam]);
 
-  const hydrateInBackground = useCallback(async (taskList: Task[], generation: number) => {
-    const missing = taskList.filter(task => !processCache.current.has(task.id));
-    for (let index = 0; index < missing.length; index += HYDRATION_CONCURRENCY) {
-      if (refreshGeneration.current !== generation) return;
-      const chunk = missing.slice(index, index + HYDRATION_CONCURRENCY);
-      await Promise.allSettled(chunk.map(task => hydrateTask(task)));
+  const hydrateInBackground = useCallback(async (taskList: Task[]) => {
+    const missing = taskList.filter(task => isTaskActive(task) && !processCache.current.has(task.id));
+    const identity = runtimeScope();
+    const scope = assigneeScopeRef.current;
+    const sessionUserId = user?.id;
+    const assignee = scope === 'mine' ? sessionUserId : scope === 'all' ? null : scope;
+    const epoch = processEpoch.current;
+    const valid = () => epoch === processEpoch.current && identity === runtimeScope()
+      && scope === assigneeScopeRef.current && sessionUserId === mbaWindow.MBA_CURRENT_USER?.id;
+    for (let index = 0; index < missing.length; index += WORKSPACE_BATCH_SIZE) {
+      if (!valid()) return;
+      const chunk = missing.slice(index, index + WORKSPACE_BATCH_SIZE)
+        .filter(task => !processCache.current.has(task.id) && !inFlight.current.has(task.id));
+      if (!chunk.length) continue;
+      const pending = readWorkspaceProcesses(apiRequest, chunk.map(task => task.id), assignee);
+      const perTask = chunk.map(task => {
+        const promise = pending.then(groups => {
+          if (!valid()) return [];
+          const rows = groups[task.id].filter(process => canViewTeam || processAssignedToUser(task, process, user, manager));
+          processCache.current.set(task.id, rows);
+          return rows;
+        }).finally(() => { if (inFlight.current.get(task.id) === promise) inFlight.current.delete(task.id); });
+        inFlight.current.set(task.id, promise);
+        return promise;
+      });
+      const results = await Promise.allSettled(perTask);
+      if (!valid()) return;
+      const failed = results.find(result => result.status === 'rejected');
+      if (failed?.status === 'rejected') {
+        // Backward-compatible deployment: only use the old route for an
+        // unsupported batch or bounded-size rejection, never for auth errors.
+        if ([404, 405, 422].includes(failed.reason?.status)) {
+          for (let offset = 0; offset < chunk.length && valid(); offset += HYDRATION_CONCURRENCY) {
+            const legacy = chunk.slice(offset, offset + HYDRATION_CONCURRENCY);
+            const fallback = await Promise.allSettled(legacy.map(task => hydrateTask(task)));
+            if (fallback.some(result => result.status === 'rejected') && valid()) setLoadError('Não foi possível carregar todos os processos.');
+          }
+        } else setLoadError(failed.reason?.message || 'Não foi possível carregar todos os processos.');
+      } else setProcessVersion(value => value + 1);
     }
-  }, [hydrateTask]);
+  }, [hydrateTask, user, manager, canViewTeam]);
 
   useEffect(() => {
     const match = /^tarefas\/item\/([a-f0-9-]{36})\/([a-f0-9-]{36})$/.exec(taskRoute);
@@ -357,86 +401,93 @@ export function TasksApp() {
       }
       const cached = processCache.current.get(task.id) || [];
       processCache.current.set(task.id, [...cached.filter(p => p.id !== process.id),process]);
-      if (canViewTeam && !processAssignedToUser(task, process, user, manager)) { assigneeScopeRef.current = String(process.assignee_id || '__unassigned__'); setSelectedAssignee(assigneeScopeRef.current); processCache.current.clear(); }
+      if (canViewTeam && !processAssignedToUser(task, process, user, manager)) { assigneeScopeRef.current = String(process.assignee_id || '__unassigned__'); setSelectedAssignee(assigneeScopeRef.current); processEpoch.current += 1; processCache.current.clear(); inFlight.current.clear(); setHydrationRevision(v => v + 1); }
       setTasks(rows => [...rows.filter(t => t.id !== task.id),task]);
       setProcessVersion(v=>v+1); setActiveKey(task.id+':'+process.id); setCardOpen(true);
     }).catch(error => {if(active){ setLinkedError(error?.message || 'Não foi possível abrir a tarefa.'); setCardOpen(true); }});
     return () => {active=false;};
   }, [taskRoute, pageVisible, user]);
 
-  const refreshAssigneeTotals = useCallback(async () => {
-  if (!user?.permissions?.['tasks.view']) return;
+  const readTaskLists = useCallback((force = false) => {
+    const identity = runtimeScope();
+    const read = (path: string) => runtimeQueries.fetchQuery({
+      queryKey: ['runtime-v2', identity, 'task-workspace-list', path],
+      queryFn: () => apiRequest(path),
+      staleTime: force ? 0 : NAVIGATION_REVALIDATE_MS,
+    });
+    return loadWorkspaceLists(read, isMaster, canViewOtherTasks);
+  }, [isMaster, canViewOtherTasks]);
+
+  // Only fetch the authorized lightweight task lists before entering the module.
+  // Process details and assignee counts are still loaded on demand.
+  useEffect(() => {
+    const identity = runtimeScope();
+    if (pageVisible || document.hidden || !user?.permissions?.['tasks.view'] || !identity || prefetchedIdentity.current === identity) return;
+    prefetchedIdentity.current = identity;
+    void readTaskLists().catch(() => { /* Opening the module retries normally. */ });
+  }, [pageVisible, user, readTaskLists]);
+
+  const refreshAssigneeTotals = useCallback(async (force = false) => {
+    if (!user?.permissions?.['tasks.view']) return;
+    const identity = runtimeScope();
     try {
-      const rows = await apiRequest('/api/tasks/queue-assignees');
-      if (mbaWindow.MBA_CURRENT_USER?.id !== user.id) return;
+      const rows = await runtimeQueries.fetchQuery({
+        queryKey: ['runtime-v2', identity, 'task-queue-assignees'],
+        queryFn: () => apiRequest('/api/tasks/queue-assignees'),
+        staleTime: force ? 0 : NAVIGATION_REVALIDATE_MS,
+      });
+      if (identity !== runtimeScope() || mbaWindow.MBA_CURRENT_USER?.id !== user.id) return;
       setAssigneeTotals(Array.isArray(rows) ? rows : []);
       setAssigneeError(null);
     } catch (error: any) {
-      setAssigneeError(error?.message || 'Não foi possível carregar os responsáveis.');
+      if (identity === runtimeScope()) setAssigneeError(error?.message || 'Não foi possível carregar os responsáveis.');
     }
   }, [user?.id, user?.permissions?.['tasks.view']]);
 
   const changeAssignee = useCallback((next: string) => {
     assigneeScopeRef.current = next;
     refreshGeneration.current += 1;
+    processEpoch.current += 1;
     processCache.current.clear();
     inFlight.current.clear();
+    setHydrationRevision(v => v + 1);
     setProcessVersion(v => v + 1);
     setActiveKey(null);
     setLoading(false);
     setSelectedAssignee(next);
   }, []);
 
-  useEffect(() => {
-    if (!pageVisible || tab === 'results' || !user?.permissions?.['tasks.view']) return;
-    void refreshAssigneeTotals();
-  }, [pageVisible, tab, user?.id, refreshAssigneeTotals]);
-
-  const loadTaskList = useCallback(async (resetCache = false) => {
+  const loadTaskList = useCallback(async (resetCache = false, force = resetCache) => {
     if (!user?.permissions?.['tasks.view']) return;
     const generation = ++refreshGeneration.current;
     setLoading(resetCache || lastSuccessfulTaskLoad.current === 0);
     setLoadError(null);
     try {
-      const [rows, otherRows] = await Promise.all([
-        apiRequest(isMaster ? '/api/tasks?scope=all' : '/api/tasks?scope=mine'),
-        canViewOtherTasks ? apiRequest('/api/tasks?scope=all') : Promise.resolve(null),
-      ]);
+      const identity = runtimeScope();
+      void refreshAssigneeTotals(force);
+      const [rows, otherRows] = await readTaskLists(force);
+      if (identity !== runtimeScope()) return;
       if (refreshGeneration.current !== generation) return;
       const nextTasks = Array.isArray(rows) ? rows as Task[] : [];
       const nextVisibleTasks = Array.isArray(otherRows) ? otherRows as Task[] : nextTasks;
       if (resetCache) {
+        processEpoch.current += 1;
         processCache.current.clear();
+        inFlight.current.clear();
+        setHydrationRevision(v => v + 1);
         setProcessVersion(value => value + 1);
         setActiveKey(null);
       }
       setTasks(nextTasks);
       setVisibleTasks(nextVisibleTasks);
       lastSuccessfulTaskLoad.current = Date.now();
-      void refreshAssigneeTotals();
 
-      const sourceTasks = canViewOtherTasks && assigneeScopeRef.current === 'all' ? nextVisibleTasks : nextTasks.filter(task => taskAssignedToUser(task, user, manager));
-      const available = sourceTasks.filter(isTaskActive).sort(compareTasks);
-      if (!available.length) {
-        setActiveKey(null);
-        return;
-      }
-
-      const preferredType = normalize(sessionStorage.getItem(LAST_TASK_TYPE_KEY));
-      const preferred = available.find(task => normalize(task.type) === preferredType) || available[0];
-      const initialRows = await hydrateTask(preferred, resetCache);
-      if (refreshGeneration.current !== generation) return;
-      const first = initialRows.filter(process => normalize(process.status) !== 'completed').sort((a, b) => Number(a.position ?? Number.MAX_SAFE_INTEGER) - Number(b.position ?? Number.MAX_SAFE_INTEGER))[0];
-      if (first && !taskRoute.startsWith('tarefas/item/') && (resetCache || !activeKey)) {
-        setActiveKey(`${preferred.id}:${first.id}`);
-      }
-      void hydrateInBackground(available.filter(task => task.id !== preferred.id), generation);
     } catch (cause: any) {
-      setLoadError(cause?.message || 'Não foi possível carregar as tarefas.');
+      if (refreshGeneration.current === generation) setLoadError(cause?.message || 'Não foi possível carregar as tarefas.');
     } finally {
       if (refreshGeneration.current === generation) setLoading(false);
     }
-  }, [user, manager, hydrateTask, hydrateInBackground, activeKey, canViewOtherTasks, isMaster, refreshAssigneeTotals]);
+  }, [user, readTaskLists, refreshAssigneeTotals]);
 
   useEffect(() => {
     if (!pageVisible || tab === 'results' || !user?.permissions?.['tasks.view']) return;
@@ -453,7 +504,7 @@ export function TasksApp() {
       if ((event as CustomEvent<{module?: string}>).detail?.module !== 'tarefas') return;
       window.clearTimeout(pending);
       pending = window.setTimeout(() => {
-        void loadTaskList(false);
+        void loadTaskList(false, true);
       }, 600);
     };
     window.addEventListener('mba:realtime-invalidate', changed);
@@ -467,15 +518,13 @@ export function TasksApp() {
     if (!pageVisible || tab === 'results' || !user?.permissions?.['tasks.view']) return undefined;
     const timer = window.setInterval(async () => {
       try {
-        const [rows, otherRows] = await Promise.all([
-          apiRequest(isMaster ? '/api/tasks?scope=all' : '/api/tasks?scope=mine'),
-          canViewOtherTasks ? apiRequest('/api/tasks?scope=all') : Promise.resolve(null),
-        ]);
-        if (mbaWindow.MBA_CURRENT_USER?.id !== user?.id) return;
+        const identity = runtimeScope();
+        void refreshAssigneeTotals(true);
+        const [rows, otherRows] = await readTaskLists(true);
+        if (identity !== runtimeScope() || mbaWindow.MBA_CURRENT_USER?.id !== user?.id) return;
         const freshTasks = Array.isArray(rows) ? rows as Task[] : [];
         setTasks(freshTasks);
         setVisibleTasks(Array.isArray(otherRows) ? otherRows as Task[] : freshTasks);
-        void refreshAssigneeTotals();
         const activeTaskId = activeKey?.split(':')[0];
         const task = freshTasks.find(item => String(item.id) === String(activeTaskId));
         if (task) await hydrateTask(task, true);
@@ -484,7 +533,7 @@ export function TasksApp() {
       }
     }, REFRESH_MS);
     return () => window.clearInterval(timer);
-  }, [pageVisible, tab, user?.id, activeKey, hydrateTask, canViewOtherTasks, isMaster, refreshAssigneeTotals]);
+  }, [pageVisible, tab, user?.id, activeKey, hydrateTask, readTaskLists, refreshAssigneeTotals]);
 
   const workItems = useMemo(() => {
     void processVersion;
@@ -555,12 +604,13 @@ export function TasksApp() {
   }), [workItems, selectedUf, selectedType, search, deferredKeys]);
 
   useEffect(() => {
-    if (!pageVisible) return;
-    const candidates = taskPendingRows(queueTasks, 'all', selectedType).filter(task => !processCache.current.has(task.id));
+    if (!pageVisible || tab !== 'execution') return;
+    const preferred = normalize(sessionStorage.getItem(LAST_TASK_TYPE_KEY));
+    const candidates = taskPendingRows(queueTasks, 'all', selectedType).filter(task => isTaskActive(task) && !processCache.current.has(task.id))
+      .sort((a,b) => Number(normalize(b.type) === preferred) - Number(normalize(a.type) === preferred) || compareTasks(a,b));
     if (!candidates.length) return;
-    const generation = refreshGeneration.current;
-    void hydrateInBackground(candidates, generation);
-  }, [pageVisible, selectedType, queueTasks, hydrateInBackground]);
+    void hydrateInBackground(candidates);
+  }, [pageVisible, tab, selectedType, queueTasks, hydrateInBackground, hydrationRevision]);
 
   useEffect(() => {
     if (!filteredItems.length) {
@@ -579,7 +629,7 @@ export function TasksApp() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [cardVisible, closeCard]);
-  const queueHydrating = relevantTasks.some(task => !processCache.current.has(task.id));
+  const queueHydrating = relevantTasks.some(task => (selectedType === 'all' || normalize(task.type) === selectedType) && !processCache.current.has(task.id));
   const qaDraftKey = activeItem ? 'mba-qa-v2:' + String(user?.id || 'no-user') + ':' + String(mbaWindow.MBA_API?.getPortfolioId?.() || 'no-portfolio') + ':' + activeItem.task.id + ':' + activeItem.process.id : '';
   const chooseNext = useCallback((completedKey: string) => {
     const index = filteredItems.findIndex(item => workItemKey(item) === completedKey);
@@ -754,7 +804,7 @@ export function TasksApp() {
           </div>
           {assigneeError ? <small className="tasks-queue-load-error" role="alert">{assigneeError}</small> : null}
         </div>
-        <main className="tasks-execution-panel">{!filteredItems.length ? <div className="tasks-react-state"><strong>{loading ? 'Carregando tarefas' : 'Nenhum processo selecionado'}</strong><span>{loadError || (relevantTasks.length ? 'Selecione um filtro com processos pendentes.' : 'Não há tarefas atribuídas a este usuário.')}</span>{loadError ? <button className="secondary-button" type="button" onClick={() => void loadTaskList(true)}>Tentar novamente</button> : null}</div> : null}<TaskCalendar searching={Boolean(search.trim())} actions={<div className="task-agenda-actions">
+        <main className="tasks-execution-panel">{!filteredItems.length ? <div className="tasks-react-state"><strong>{loading || queueHydrating ? 'Carregando tarefas' : 'Nenhum processo selecionado'}</strong><span>{loadError || (relevantTasks.length ? 'Selecione um filtro com processos pendentes.' : 'Não há tarefas atribuídas a este usuário.')}</span>{loadError ? <button className="secondary-button" type="button" onClick={() => void loadTaskList(true)}>Tentar novamente</button> : null}</div> : null}<TaskCalendar searching={Boolean(search.trim())} actions={<div className="task-agenda-actions">
             {(manager || canViewOtherTasks) ? <button type="button" className="secondary-button" onClick={() => navigateTaskTab('tarefas/atribuicoes')}><UserPlus size={14}/> Atribuições</button> : null}
             {canCreate ? <button type="button" className="secondary-button" onClick={() => setCreateOpen(true)}><Plus size={14}/> Nova tarefa</button> : null}
           </div>} items={filteredItems} mode={calendarMode} anchor={calendarAnchor} activeKey={activeKey} onModeChange={changeCalendarMode} onAnchorChange={setCalendarAnchor} onOpen={openItem} />{cardVisible ? <div className="task-card-layer" onMouseDown={event => { if (event.target === event.currentTarget) closeCard(); }}><div className="task-card-shell" ref={cardRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={activeItem ? `Execução de ${activeItem.process.case_number || 'processo'}` : 'Detalhe da tarefa'}>{linkedError || (!linkedPreview && !activeItem) ? <div className="task-card-bar"><button type="button" onClick={closeCard} aria-label="Fechar e voltar à visualização"><X size={14}/> Fechar</button></div> : null}{linkedError ? <div className="tasks-react-state" role="alert">{linkedError}</div> : linkedPreview ? <article className="tasks-renderer-card execution-card"><ProcessHeading task={linkedPreview.task} process={linkedPreview.process} onClose={closeCard}/><div className="task-form-content"><h3>{linkedPreview.task.title}</h3><p>Status: {taskStatusLabel(linkedPreview.process.status)} · Prioridade: {linkedPreview.task.priority}</p><p>Responsável: {linkedPreview.task.responsible_name || linkedPreview.process.assignee_id || 'Não informado'}</p><p>Prazo: {formatDate(linkedPreview.task.deadline_at)}</p><p role="status">Consulta da tarefa. A execução exige atribuição e tarefa pendente.</p></div></article> : activeItem && !canExecuteTeam && !processAssignedToUser(activeItem.task, activeItem.process, user, manager) ? <article className="tasks-renderer-card execution-card"><ProcessHeading task={activeItem.task} process={activeItem.process} onClose={closeCard}/><TaskBrief task={activeItem.task} process={activeItem.process}/><div className="task-form-content"><p><strong>Visualização da equipe</strong></p><p>Responsável selecionado: {assigneeTotals.find(person => person.id === activeItem.process.assignee_id)?.name || 'Não informado'}</p><p>Prazo: {formatDate(activeItem.task.deadline_at)}</p><p>Você pode consultar este prazo. A execução exige permissão específica para tarefas de outros responsáveis.</p></div></article> : activeItem ? <><article className="tasks-renderer-card execution-card"><ProcessHeading task={activeItem.task} process={activeItem.process} onClose={closeCard}/><TaskBrief task={activeItem.task} process={activeItem.process}/><div className="tasks-renderer-body" key={normalize(activeItem.task.type) === 'acordos' ? `agreement:${activeItem.task.id}` : workItemKey(activeItem)}>{normalize(activeItem.process.status) === 'completed' ? <div className="tasks-renderer-state"><strong>Processo concluído</strong></div> : normalize(activeItem.task.type) === 'liminar' ? <LiminarRenderer api={apiRequest} task={activeItem.task} process={activeItem.process} draftKey={qaDraftKey} onCompleted={process => markCompleted(activeItem.task, process)} onSkipped={process => markSkipped(activeItem.task, process)} /> : normalize(activeItem.task.type) === 'defesa' ? <DefenseRenderer api={apiRequest} task={activeItem.task} process={activeItem.process} draftKey={qaDraftKey} onCompleted={process => markCompleted(activeItem.task, process)} onSkipped={process => markSkipped(activeItem.task, process)} /> : normalize(activeItem.task.type) === 'encerramento' ? <ClosingRenderer api={apiRequest} task={activeItem.task} process={activeItem.process} draftKey={qaDraftKey} onCompleted={process => markCompleted(activeItem.task, process)} onDeferred={(process, reopenAt) => markClosingDeferred(activeItem.task, process, reopenAt)} onSkipped={process => markSkipped(activeItem.task, process)} /> : normalize(activeItem.task.type) === 'motivo_derrota' ? (
