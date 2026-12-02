@@ -15,12 +15,13 @@ assert.match(group,/base-geral-products-table/);
 assert.doesNotMatch(group,/productGradient/);
 assert.match(closing,/\.closing-kpis-main\{grid-template-columns:repeat\(4/);
 assert.match(closing,/\.closing-kpis-main \.closing-goal-kpi \.closing-gauge-value \{[\s\S]*?position:absolute/);
-assert.match(page,/Ticket médio esperado/);
+assert.match(page,/Ticket médio/);
 assert.match(page,/dados\?\.indicadores\?\.ticket_medio/);
 assert.match(page,/dados\?\.indicadores\?\.ticket_amostra/);
 assert.doesNotMatch(page,/api\/base-geral\/faturamento/);
-assert.match(page,/não representa faturamento|Não representa faturamento/);
-assert.match(page,/strokeDashoffset=\{\(1-\(goalPercent\?\?0\)\/100\)\*Math\.PI\*43\}/);
+assert.match(page,/media \* amostra/);
+assert.match(page,/posicaoBenner\?\.mes_vigente\.enviados/);
+assert.match(page,/closing-hero-bar/);
 console.log('Result modules aligned to 100px and centered 1480px; Meta restored; historical ticket reused without billing access.');
 
 assert.ok(group.indexOf('<section className="base-geral-panel base-geral-comparison">') <

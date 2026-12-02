@@ -28,14 +28,14 @@ try{
  });
  const page=await context.newPage();page.on('pageerror',error=>errors.push(error.message));
  await page.goto(base+'/analytics/encerramentos');await page.locator('body.auth-signed-in').waitFor();
- const value=page.locator('.closing-kpi').filter({hasText:'Analisados'}).locator('strong');
+ const value=page.locator('.closing-funnel-step').filter({hasText:'Analisados'}).locator('strong');
  await value.filter({hasText:/^111$/}).waitFor();await page.waitForTimeout(400);
  const monthly=()=>calls.filter(call=>/meta-aging-mensal|consolidado-mensal/.test(call.path)).length;
  const before=monthly();assert.equal(before,1);
- assert.equal(await page.locator('.closing-goal-kpi .closing-gauge-value').innerText(),'791');
+ assert.match(await page.locator('.closing-hero-number span').innerText(),/de 791 baixas/);
  assert.ok(await page.getByText('Baixas não aferidas').isVisible());
- assert.ok(await page.getByRole('button',{name:/Andamentos Benner/}).isDisabled());
- assert.ok(await page.getByRole('button',{name:/Motivo derrota/}).isDisabled());
+ assert.ok(await page.getByRole('button',{name:/Enviados ao Benner/}).isDisabled());
+ assert.equal(await page.getByRole('button',{name:/Motivo derrota/}).count(),0,'Motivo derrota is a read-only indicator');
  assert.ok(!calls.some(call=>/consolidado-mensal|encerramentos\/items/.test(call.path)));
  await page.getByRole('button',{name:'Tipo',exact:true}).click();await page.getByRole('option',{name:'Vitória',exact:true}).click();
  await value.filter({hasText:/^112$/}).waitFor();assert.equal(monthly(),before,'Type changes reuse month-scoped reads');
@@ -44,7 +44,7 @@ try{
  assert.ok(calls.some(call=>call.path.endsWith('/analises')&&call.query.includes('escritorio=Office+A')&&call.query.includes('tipo=VITORIA')));
  enterDelay=700;await page.evaluate(()=>window.MBA_API.setPortfolioId('agibank_enter'));
  await value.filter({hasText:/^122$/}).waitFor({state:'hidden'});
- await page.locator('.closing-kpi').filter({hasText:'Analisados'}).locator('strong').filter({hasText:/^222$/}).waitFor();
+ await page.locator('.closing-funnel-step').filter({hasText:'Analisados'}).locator('strong').filter({hasText:/^222$/}).waitFor();
  assert.equal(await page.locator('.closing-page-v2').getByRole('alert').count(),0,'Portfolio cancellation is not a visible read failure');
  await page.evaluate(()=>{for(let i=0;i<4;i++)window.dispatchEvent(new Event('mba:profile-ready'));});await page.waitForTimeout(250);
  assert.equal(calls.filter(call=>call.path==='/api/events/stream').length,1);

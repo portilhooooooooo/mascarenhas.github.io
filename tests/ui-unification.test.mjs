@@ -24,11 +24,11 @@ test('short labels, preserved legal methodology',()=>{
  assert.match(base,/Critérios do indicador/);
  assert.match(base,/não confirmação de prescrição jurídica/);
  assert.doesNotMatch(assigns,/Tarefas abertas<\/small>|Prazos do dia<\/small>|Exigem atenção<\/small>/);
- assert.match(closing,/Consolidado mensal · independe dos filtros acima/);
+ assert.match(closing,/'Consolidado mensal'/);
 });
 test('cards perform meaningful navigation and scope is intact',()=>{
  assert.match(base,/onClick=\{\(\) => openDetail\(key\)\}/);
- assert.match(closing,/onClick=\{\(\)=>onOpen\(card\.key\)\}/);
+ assert.match(closing,/onClick=\{\(\)=>onOpen\(step\.key as ClosingCard\)\}/);
  assert.match(tasks,/onClick=\{onOpen\}/);
  assert.match(assigns,/onClick=\{\(\) => \{ setStatus\('unassigned'\)/);
  assert.match(shell,/user\?\.role === "legal_leader" && canViewOtherTasks/);
