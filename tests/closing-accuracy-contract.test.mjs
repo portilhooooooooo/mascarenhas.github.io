@@ -14,7 +14,8 @@ test('drilldown displays the classifier, the legal result and their comparison',
   assert.doesNotMatch(source,/concordância declarada pelo analista/);
 });
 
-test('não mostra a antiga acurácia antes de o backend sinalizar metodologia V2',()=>{
+test('aceita metodologias certificadas, inclusive a semântica V4',()=>{
+  assert.match(source,/accuracy\?\.metodologia==='judicial_semantic_v1'/);
   assert.match(source,/accuracy\?\.metodologia==='classificacao_validada_v2'/);
   assert.match(source,/disabled=\{!accuracyReady\}/);
   assert.match(source,/accuracyReady && accuracy\?\.percentual!=null/);

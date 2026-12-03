@@ -288,12 +288,12 @@ function Metrics({ dados, agingMensal, analises, posicaoBenner, motivosPendentes
 }) {
   const aptos=dados?.etapas?.total ?? null;
   const accuracy=analises?.acuracia_originaria;
-  const accuracyReady=accuracy?.metodologia==='classificacao_validada_v2';
+  const accuracyReady=accuracy?.metodologia==='judicial_semantic_v1' || accuracy?.metodologia==='classificacao_validada_v2';
   const benner=escritorio ? dados?.escritorio_andamentos ?? null : posicaoBenner?.total_em_acompanhamento ?? null;
   const baixas=agingMensal?.encerrados_confirmados ?? null;
   const ticket=closingTicket(dados,posicaoBenner,escritorio);
   const steps: Array<{key:ClosingCard|'baixas';label:string;icon:typeof UsersRound;amount:number|null}> = [
-    {key:'analisados',label:'Analisados',icon:UsersRound,amount:analises ? analises.total : null},
+    {key:'analisados',label:'Analisados',icon:UsersRound,amount:analises?.total ?? dados?.indicadores?.analisados ?? null},
     {key:'aptidoes',label:'Aptidões',icon:CheckCircle2,amount:aptos},
     {key:'benner',label:'Enviados ao Benner',icon:Send,amount:benner},
     {key:'baixas',label:'Baixas',icon:Target,amount:baixas},
@@ -769,6 +769,17 @@ function AnalystsPanel({ analysts, unavailable }: { analysts: Analista[]; unavai
 
 export function EncerramentosPage({visible=true}:{visible?:boolean}) {
   const visibleRef=useRef(visible); visibleRef.current=visible;
+  const readReady=()=>document.body.classList.contains('auth-signed-in') && !document.body.classList.contains('auth-validating') && Boolean(runtimeScope());
+  const [authReady,setAuthReady]=useState(readReady);
+  useEffect(()=>{
+    const sync=()=>setAuthReady(readReady());
+    const observer=new MutationObserver(sync);
+    observer.observe(document.body,{attributes:true,attributeFilter:['class']});
+    window.addEventListener('mba:auth-state',sync);
+    window.addEventListener('mba:profile-ready',sync);
+    sync();
+    return()=>{observer.disconnect();window.removeEventListener('mba:auth-state',sync);window.removeEventListener('mba:profile-ready',sync);};
+  },[]);
   const [portfolioRevision,setPortfolioRevision] = useState(0);
   const [carteira,setCarteira] = useState(() => {
     const id = (window as Window & { MBA_API?: { getPortfolioId?: () => string } }).MBA_API?.getPortfolioId?.();
@@ -825,7 +836,7 @@ export function EncerramentosPage({visible=true}:{visible?:boolean}) {
     return () => window.removeEventListener('mba:portfolio-changed',syncPortfolio);
   },[]);
   useEffect(() => {
-    if (!visible) return;
+    if (!visible || !authReady) return;
     const controller = new AbortController();
     setOfficesError('');
     const scope=runtimeScope();
@@ -837,7 +848,7 @@ export function EncerramentosPage({visible=true}:{visible?:boolean}) {
       .then(items => { if (!controller.signal.aborted) setOffices(items); })
       .catch(() => { if (!controller.signal.aborted) { setOffices([]); setOfficesError('Não foi possível consultar os escritórios.'); } });
     return () => controller.abort();
-  }, [portfolioRevision, carteira, visible, officesRetry]);
+  }, [portfolioRevision, carteira, visible, officesRetry, authReady]);
   const isNubank = carteira === 'Nubank';
   const visibleTypes = isNubank ? TIPOS.filter(item => item.value !== 'DERROTA_VOLUNTARIA') : TIPOS;
   useEffect(() => { if (isNubank && tipo === 'DERROTA_VOLUNTARIA') setTipo('TODOS'); }, [isNubank, tipo]);
@@ -846,7 +857,7 @@ export function EncerramentosPage({visible=true}:{visible?:boolean}) {
   const [loadedKey,setLoadedKey] = useState('');
   const filterKeyRef=useRef(filterKey);filterKeyRef.current=filterKey;
   const refresh = useCallback(async (force=false) => {
-    if(!visibleRef.current || invalidRange || activeRequest.current?.key===filterKey)return;
+    if(!visibleRef.current || !authReady || invalidRange || activeRequest.current?.key===filterKey)return;
     const sequence=++refreshSequence.current;
     const scope=runtimeScope();
     const valid=()=>sequence===refreshSequence.current && scope===runtimeScope() && visibleRef.current && filterKeyRef.current===filterKey;
@@ -861,7 +872,7 @@ export function EncerramentosPage({visible=true}:{visible?:boolean}) {
     }).then(value=>{if(valid()){apply(value);setBlockKeys(previous=>({...previous,[name]:filterKey}));}}).catch(cause=>{
       const message=cause instanceof Error?cause.message:String(cause);
       // Navigations, portfolio changes and TanStack Query cancellations are not read failures.
-      if(cause instanceof Error && (cause.name==='AbortError'||cause.name==='CanceledError') || /(?:signal|request|operation).*abort(?:ed)?/i.test(message))return;
+      if(!valid())return;
       if(valid())setBlockErrors(previous=>({...previous,[name]:message+(blockKeysRef.current[name]===filterKey?' Exibindo o último resultado deste filtro.':'')}));
     });};
     await Promise.allSettled([
@@ -872,17 +883,17 @@ export function EncerramentosPage({visible=true}:{visible?:boolean}) {
     ]);
     if(activeRequest.current?.sequence===sequence)activeRequest.current=null;
     if(valid())setPending(false);
-  },[carteira,tipo,inicio,fim,escritorio,analista,etapa,invalidRange,filterKey]);
+  },[carteira,tipo,inicio,fim,escritorio,analista,etapa,invalidRange,filterKey,authReady]);
 
   useEffect(() => {
-    if(visible)void refresh();
+    if(visible && authReady)void refresh();
     const owner=runtimeScope();
     return()=>{
       // Release the lease synchronously: a new visible effect must not reuse a cancelled request.
       refreshSequence.current++;activeRequest.current=null;
       void runtimeQueries.cancelQueries({predicate:query=>query.queryKey[0]==='runtime-v2'&&query.queryKey[1]===owner&&query.queryKey[2]==='encerramentos'&&query.queryKey[3]===filterKey});
     };
-  },[refresh,visible,filterKey]);
+  },[refresh,visible,filterKey,authReady]);
   useEffect(() => () => {
     // React StrictMode runs effect cleanup/setup twice. Clearing the request
     // lease allows the second setup to load rather than showing blank KPIs.
@@ -890,10 +901,10 @@ export function EncerramentosPage({visible=true}:{visible?:boolean}) {
     activeRequest.current = null;
   },[]);
 
-  // Events drive normal updates. The 5-minute check recovers missed events.
+  // Recover after the V4 publisher's one-minute reconciliation cycle.
   useEffect(() => {
     const update = () => { if (visibleRef.current && !document.hidden) { void refresh(true); setSnapshotRevision(value => value + 1); } };
-    const id = window.setInterval(update,300000);
+    const id = window.setInterval(update,65000);
     const visible = update;
     document.addEventListener('visibilitychange', visible);
     return () => {window.clearInterval(id);document.removeEventListener('visibilitychange',visible);};
@@ -918,7 +929,7 @@ export function EncerramentosPage({visible=true}:{visible?:boolean}) {
     };
   },[refresh]);
   const shown = loadedKey === filterKey ? dados : null;
-  const analysts = blockKeys.analises===filterKey && analises ? analises.analistas : [];
+  const analysts = blockKeys.analises===filterKey && analises ? analises.analistas : shown?.analistas ?? [];
 
   return <div className="closing-page-v2 closing-page-v3" role="region" aria-label="Encerramentos">
     {(Object.keys(blockErrors).length > 0 || Boolean(error)) &&
@@ -946,7 +957,7 @@ export function EncerramentosPage({visible=true}:{visible?:boolean}) {
             setConsolidatedType(t);setActiveCard(null);
           } else {setTipoRecorte(t);setActiveCard('aptidoes');}
         }}/>
-      <AnalystsPanel analysts={analysts} unavailable={!analises || blockKeys.analises!==filterKey}/>
+      <AnalystsPanel analysts={analysts} unavailable={(!analises || blockKeys.analises!==filterKey) && !shown}/>
     </div>
     <TerritoryPanel dados={shown} etapa={etapa} analista={analista}/>
     {consolidatedType && blockKeys.aging===filterKey && agingMensal?.classificacoes &&
