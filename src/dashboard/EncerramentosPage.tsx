@@ -557,16 +557,14 @@ function AgingPanel({ dados, agingMensal, loading }: {
 }) {
   const regular = dados?.carteira === 'Agibank Regular';
   const counts=regular ? agingMensal?.aging || dados?.etapas?.aging || [] : dados?.etapas?.aging || [];
-  const total=regular ? valueOrZero(agingMensal?.total_elegivel ?? dados?.etapas?.total) : valueOrZero(dados?.etapas?.total);
   const available=Boolean(agingMensal || dados?.etapas);
   const target=regular ? agingMensal?.meta_mensal ?? null : null;
   const confirmed=agingMensal?.encerrados_confirmados ?? null;
   const goalPercent=target && confirmed!==null ? Math.max(0,Math.min(100,confirmed/target.target*100)) : null;
-  const bands=ageBands(dados?.carteira || '');
-  const rows=bands.map((faixa,index)=>{
-    const atual=valueOrZero(counts.find(row=>row.faixa===faixa)?.quantidade);
-    return {label:faixa,atual,share:total?atual/total*100:0,tone:index};
-  });
+  const bands=ageBands(dados?.carteira || '').filter(faixa=>faixa!=='Sem tag / não reconhecida');
+  const knownRows=bands.map((faixa,index)=>({label:faixa,atual:valueOrZero(counts.find(row=>row.faixa===faixa)?.quantidade),tone:index}));
+  const knownTotal=knownRows.reduce((sum,row)=>sum+row.atual,0);
+  const rows=knownRows.map(row=>({...row,share:knownTotal?row.atual/knownTotal*100:0}));
   return <section id="closing-aging-target" className="mba-ruler closing-hero" aria-label="Meta mensal e distribuição por aging">
     <div className="closing-card mba-metric-card closing-goal-card">
       <div className="closing-kpi-top"><span>Meta mensal</span><Target size={15} strokeWidth={1.7}/></div>
@@ -580,14 +578,14 @@ function AgingPanel({ dados, agingMensal, loading }: {
       </div>
     </div>
     <div className="closing-card mba-metric-card mba-span-3 closing-aging-card-row">
-      <div className="closing-kpi-top"><span>Aptidões por aging</span><span className="closing-card-aside">{available?num(total):''}</span></div>
+      <div className="closing-kpi-top"><span>Aptidões por aging</span><span className="closing-card-aside" title="Aptidões com faixa de aging identificada">{available?num(knownTotal):''}</span></div>
       {!available ? <div className="closing-card-value"><strong>{loading?<MetricDots/>:'—'}</strong></div> : <>
         <div className="closing-stack" aria-hidden="true">
           {rows.map(row=>row.atual>0&&<i key={row.label} className={'tone-'+row.tone} style={{flexGrow:row.atual}}/>)}
         </div>
         <div className="closing-aging-cards">{rows.map(row=><div className="closing-aging-item" key={row.label}>
           <span className={'closing-swatch tone-'+row.tone} aria-hidden="true"/>
-          <span className="closing-aging-label">{row.label==='Sem tag / não reconhecida'?'Sem faixa':row.label}</span>
+          <span className="closing-aging-label">{row.label}</span>
           <strong>{num(row.atual)}</strong><b>{percent(row.share)}</b>
         </div>)}</div>
       </>}
