@@ -23,6 +23,7 @@ type Dados = {
   carteira: string;
   tipo: string | null;
   _dashboard_stale?: boolean;
+  _closing_snapshot?: { analyses: AnalysisResult; monthly_aging: MonthlyAging | null; offices: string[] | null; computed_at: string };
   _dashboard_source_status?: { benner_confirmations?: string; financial_metrics?: string; loss_reason?: string };
   escritorio_andamentos?: number | null;
   indicadores: Indicadores;
@@ -53,6 +54,7 @@ type ClosingClassificationRow = { cnj: string; tipo: string; origem: 'validado' 
 type ClosingClassification = {
   total: number; tipos: TipoRow[]; itens: ClosingClassificationRow[];
   regra: string;
+  details_on_demand?: boolean;
 };
 type MonthlyAging = {
   periodo:string; unidade:'cnjs_unicos'; total_elegivel:number; total_com_faixa:number; sem_tag:number;
@@ -633,7 +635,22 @@ function ConsolidatedClassificationDialog({ classification, selectedType, onClos
   const [search,setSearch]=useState('');
   const [page,setPage]=useState(1);
   const typeLabel=CLASSES.find(item=>item.tipo===selectedType)?.label||selectedType;
-  const filtered=classification.itens.filter(item=>item.tipo===selectedType
+  const [detailItems,setDetailItems]=useState<ClosingClassificationRow[]|null>(null);
+  const [detailError,setDetailError]=useState(false);
+  useEffect(()=>{
+    if(!classification.details_on_demand)return;
+    const controller=new AbortController();
+    setDetailError(false);
+    void loadMonthlyAging(controller.signal).then(data=>{
+      if(!controller.signal.aborted){
+        if(!data.classificacoes)throw new Error('Classificação indisponível.');
+        setDetailItems(data.classificacoes.itens);
+      }
+    }).catch(()=>{if(!controller.signal.aborted)setDetailError(true);});
+    return()=>controller.abort();
+  },[classification.details_on_demand]);
+  const waiting=!!classification.details_on_demand&&detailItems===null&&!detailError;
+  const filtered=(classification.details_on_demand?detailItems??[]:classification.itens).filter(item=>item.tipo===selectedType
     && (!search || item.cnj.includes(search.replace(/\D/g,''))));
   const pages=Math.max(1,Math.ceil(filtered.length/20));
   const shown=filtered.slice((page-1)*20,page*20);
@@ -670,7 +687,7 @@ function ConsolidatedClassificationDialog({ classification, selectedType, onClos
             <td><button type="button" onClick={()=>{void navigator.clipboard.writeText(closingCnj(item.cnj));}}>Copiar CNJ</button></td>
           </tr>)}</tbody>
         </table>
-        {!shown.length&&<div className="closing-dialog-empty">Nenhum CNJ encontrado.</div>}
+        {!shown.length&&<div className="closing-dialog-empty">{waiting?'Carregando processos…':detailError?'Não foi possível consultar os processos.':'Nenhum CNJ encontrado.'}</div>}
       </div>
       <footer className="closing-dialog-footer"><span>{num(filtered.length)} processos únicos</span>
         <nav aria-label="Páginas da classificação">
@@ -873,12 +890,30 @@ export function EncerramentosPage({visible=true}:{visible?:boolean}) {
       if(!valid())return;
       if(valid())setBlockErrors(previous=>({...previous,[name]:message+(blockKeysRef.current[name]===filterKey?' Exibindo o último resultado deste filtro.':'')}));
     });};
-    await Promise.allSettled([
-      run('resumo',signal=>loadDashboard(carteira,tipo,inicio,fim,analista,etapa,signal,escritorio),painel=>{setDados(painel);setLoadedKey(filterKey);}),
+    const standard=(carteira==='Agibank Regular'||carteira==='Agibank Enter')&&tipo==='TODOS'&&!escritorio&&
+      analista==='todos'&&etapa==='validados'&&fim===localISO(0)&&inicio===fim.slice(0,7)+'-01';
+    let bundled=false;
+    const summary=()=>run('resumo',signal=>loadDashboard(carteira,tipo,inicio,fim,analista,etapa,signal,escritorio),painel=>{
+      setDados(painel);setLoadedKey(filterKey);
+      const snapshot=painel._closing_snapshot;
+      if(standard&&snapshot){
+        bundled=true;
+        setAnalises(snapshot.analyses);
+        setAgingMensal(snapshot.monthly_aging);
+        if(snapshot.offices){setOffices(snapshot.offices);setOfficesError('');}
+        setBlockKeys(previous=>({...previous,analises:filterKey,...(snapshot.monthly_aging?{aging:filterKey}:{})}));
+      }
+    });
+    const detailFallback=()=>Promise.allSettled([
       run('analises',signal=>loadClosingAnalyses(inicio,fim,tipo,20,0,'','todos',signal,escritorio),setAnalises),
-      // Andamentos e motivo derrota serão habilitados quando houver envios confirmados.
       ...(!escritorio && carteira==='Agibank Regular'?[run('aging',loadMonthlyAging,setAgingMensal)]:[]),
     ]);
+    if(standard){
+      await summary();
+      if(valid()&&!bundled) await detailFallback();
+    } else {
+      await Promise.allSettled([summary(),detailFallback()]);
+    }
     if(activeRequest.current?.sequence===sequence)activeRequest.current=null;
     if(valid())setPending(false);
   },[carteira,tipo,inicio,fim,escritorio,analista,etapa,invalidRange,filterKey,authReady]);
