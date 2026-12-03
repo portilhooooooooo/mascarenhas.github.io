@@ -14,13 +14,17 @@
 .closing-page-v3 .phase-3{background:var(--mba-data-4)}
 .closing-page-v3 .phase-4{background:var(--mba-data-5)}
 
+/* Painéis com altura proporcional ao conteúdo, sem a altura fixa de território. */
+.andamentos-page .andamentos-panels>.mba-panel{height:auto;min-height:220px}
+.andamentos-page .andamentos-panels .closing-card-head{margin-bottom:10px}
+
 /* Resultado por fase decisória: três faixas empilhadas, como "Aptidões por aging". */
 .andamentos-legend{display:inline-flex;flex-wrap:wrap;justify-content:flex-end;gap:4px 12px;font-size:10.5px;color:var(--mba-text-2,#67615c)}
 .andamentos-legend>span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
 .andamentos-legend i{display:block}
-.andamentos-stages{display:flex;flex-direction:column;justify-content:space-between;gap:12px}
+.andamentos-stages{display:flex;flex-direction:column;justify-content:flex-start;gap:10px}
 .andamentos-stage{display:flex;flex-direction:column;gap:8px;min-width:0}
-.andamentos-stage+.andamentos-stage{padding-top:12px;border-top:1px solid var(--closing-line)}
+.andamentos-stage+.andamentos-stage{padding-top:10px;border-top:1px solid var(--closing-line)}
 .andamentos-stage-head{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;color:var(--mba-text-2,#67615c);font-weight:500}
 .andamentos-stage-total{display:inline-flex;align-items:center;gap:8px}
 .andamentos-stage-total strong{font-size:17px;font-weight:650;letter-spacing:-.03em;color:var(--closing-ink);font-variant-numeric:tabular-nums}

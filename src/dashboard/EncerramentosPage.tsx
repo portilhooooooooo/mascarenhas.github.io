@@ -288,12 +288,12 @@ function Metrics({ dados, agingMensal, analises, posicaoBenner, motivosPendentes
 }) {
   const aptos=dados?.etapas?.total ?? null;
   const accuracy=analises?.acuracia_originaria;
-  const accuracyReady=accuracy?.metodologia==='classificacao_validada_v2';
+  const accuracyReady=accuracy?.metodologia==='judicial_semantic_v1' || accuracy?.metodologia==='classificacao_validada_v2';
   const benner=escritorio ? dados?.escritorio_andamentos ?? null : posicaoBenner?.total_em_acompanhamento ?? null;
   const baixas=agingMensal?.encerrados_confirmados ?? null;
   const ticket=closingTicket(dados,posicaoBenner,escritorio);
   const steps: Array<{key:ClosingCard|'baixas';label:string;icon:typeof UsersRound;amount:number|null}> = [
-    {key:'analisados',label:'Analisados',icon:UsersRound,amount:analises ? analises.total : null},
+    {key:'analisados',label:'Analisados',icon:UsersRound,amount:analises?.total ?? dados?.indicadores?.analisados ?? null},
     {key:'aptidoes',label:'Aptidões',icon:CheckCircle2,amount:aptos},
     {key:'benner',label:'Enviados ao Benner',icon:Send,amount:benner},
     {key:'baixas',label:'Baixas',icon:Target,amount:baixas},
@@ -557,16 +557,14 @@ function AgingPanel({ dados, agingMensal, loading }: {
 }) {
   const regular = dados?.carteira === 'Agibank Regular';
   const counts=regular ? agingMensal?.aging || dados?.etapas?.aging || [] : dados?.etapas?.aging || [];
-  const total=regular ? valueOrZero(agingMensal?.total_elegivel ?? dados?.etapas?.total) : valueOrZero(dados?.etapas?.total);
   const available=Boolean(agingMensal || dados?.etapas);
   const target=regular ? agingMensal?.meta_mensal ?? null : null;
   const confirmed=agingMensal?.encerrados_confirmados ?? null;
   const goalPercent=target && confirmed!==null ? Math.max(0,Math.min(100,confirmed/target.target*100)) : null;
-  const bands=ageBands(dados?.carteira || '');
-  const rows=bands.map((faixa,index)=>{
-    const atual=valueOrZero(counts.find(row=>row.faixa===faixa)?.quantidade);
-    return {label:faixa,atual,share:total?atual/total*100:0,tone:index};
-  });
+  const bands=ageBands(dados?.carteira || '').filter(faixa=>faixa!=='Sem tag / não reconhecida');
+  const knownRows=bands.map((faixa,index)=>({label:faixa,atual:valueOrZero(counts.find(row=>row.faixa===faixa)?.quantidade),tone:index}));
+  const knownTotal=knownRows.reduce((sum,row)=>sum+row.atual,0);
+  const rows=knownRows.map(row=>({...row,share:knownTotal?row.atual/knownTotal*100:0}));
   return <section id="closing-aging-target" className="mba-ruler closing-hero" aria-label="Meta mensal e distribuição por aging">
     <div className="closing-card mba-metric-card closing-goal-card">
       <div className="closing-kpi-top"><span>Meta mensal</span><Target size={15} strokeWidth={1.7}/></div>
@@ -580,14 +578,14 @@ function AgingPanel({ dados, agingMensal, loading }: {
       </div>
     </div>
     <div className="closing-card mba-metric-card mba-span-3 closing-aging-card-row">
-      <div className="closing-kpi-top"><span>Aptidões por aging</span><span className="closing-card-aside">{available?num(total):''}</span></div>
+      <div className="closing-kpi-top"><span>Aptidões por aging</span><span className="closing-card-aside" title="Aptidões com faixa de aging identificada">{available?num(knownTotal):''}</span></div>
       {!available ? <div className="closing-card-value"><strong>{loading?<MetricDots/>:'—'}</strong></div> : <>
         <div className="closing-stack" aria-hidden="true">
           {rows.map(row=>row.atual>0&&<i key={row.label} className={'tone-'+row.tone} style={{flexGrow:row.atual}}/>)}
         </div>
         <div className="closing-aging-cards">{rows.map(row=><div className="closing-aging-item" key={row.label}>
           <span className={'closing-swatch tone-'+row.tone} aria-hidden="true"/>
-          <span className="closing-aging-label">{row.label==='Sem tag / não reconhecida'?'Sem faixa':row.label}</span>
+          <span className="closing-aging-label">{row.label}</span>
           <strong>{num(row.atual)}</strong><b>{percent(row.share)}</b>
         </div>)}</div>
       </>}
@@ -769,6 +767,17 @@ function AnalystsPanel({ analysts, unavailable }: { analysts: Analista[]; unavai
 
 export function EncerramentosPage({visible=true}:{visible?:boolean}) {
   const visibleRef=useRef(visible); visibleRef.current=visible;
+  const readReady=()=>document.body.classList.contains('auth-signed-in') && !document.body.classList.contains('auth-validating') && Boolean(runtimeScope());
+  const [authReady,setAuthReady]=useState(readReady);
+  useEffect(()=>{
+    const sync=()=>setAuthReady(readReady());
+    const observer=new MutationObserver(sync);
+    observer.observe(document.body,{attributes:true,attributeFilter:['class']});
+    window.addEventListener('mba:auth-state',sync);
+    window.addEventListener('mba:profile-ready',sync);
+    sync();
+    return()=>{observer.disconnect();window.removeEventListener('mba:auth-state',sync);window.removeEventListener('mba:profile-ready',sync);};
+  },[]);
   const [portfolioRevision,setPortfolioRevision] = useState(0);
   const [carteira,setCarteira] = useState(() => {
     const id = (window as Window & { MBA_API?: { getPortfolioId?: () => string } }).MBA_API?.getPortfolioId?.();
@@ -825,7 +834,7 @@ export function EncerramentosPage({visible=true}:{visible?:boolean}) {
     return () => window.removeEventListener('mba:portfolio-changed',syncPortfolio);
   },[]);
   useEffect(() => {
-    if (!visible) return;
+    if (!visible || !authReady) return;
     const controller = new AbortController();
     setOfficesError('');
     const scope=runtimeScope();
@@ -837,7 +846,7 @@ export function EncerramentosPage({visible=true}:{visible?:boolean}) {
       .then(items => { if (!controller.signal.aborted) setOffices(items); })
       .catch(() => { if (!controller.signal.aborted) { setOffices([]); setOfficesError('Não foi possível consultar os escritórios.'); } });
     return () => controller.abort();
-  }, [portfolioRevision, carteira, visible, officesRetry]);
+  }, [portfolioRevision, carteira, visible, officesRetry, authReady]);
   const isNubank = carteira === 'Nubank';
   const visibleTypes = isNubank ? TIPOS.filter(item => item.value !== 'DERROTA_VOLUNTARIA') : TIPOS;
   useEffect(() => { if (isNubank && tipo === 'DERROTA_VOLUNTARIA') setTipo('TODOS'); }, [isNubank, tipo]);
@@ -846,7 +855,7 @@ export function EncerramentosPage({visible=true}:{visible?:boolean}) {
   const [loadedKey,setLoadedKey] = useState('');
   const filterKeyRef=useRef(filterKey);filterKeyRef.current=filterKey;
   const refresh = useCallback(async (force=false) => {
-    if(!visibleRef.current || invalidRange || activeRequest.current?.key===filterKey)return;
+    if(!visibleRef.current || !authReady || invalidRange || activeRequest.current?.key===filterKey)return;
     const sequence=++refreshSequence.current;
     const scope=runtimeScope();
     const valid=()=>sequence===refreshSequence.current && scope===runtimeScope() && visibleRef.current && filterKeyRef.current===filterKey;
@@ -861,7 +870,7 @@ export function EncerramentosPage({visible=true}:{visible?:boolean}) {
     }).then(value=>{if(valid()){apply(value);setBlockKeys(previous=>({...previous,[name]:filterKey}));}}).catch(cause=>{
       const message=cause instanceof Error?cause.message:String(cause);
       // Navigations, portfolio changes and TanStack Query cancellations are not read failures.
-      if(cause instanceof Error && (cause.name==='AbortError'||cause.name==='CanceledError') || /(?:signal|request|operation).*abort(?:ed)?/i.test(message))return;
+      if(!valid())return;
       if(valid())setBlockErrors(previous=>({...previous,[name]:message+(blockKeysRef.current[name]===filterKey?' Exibindo o último resultado deste filtro.':'')}));
     });};
     await Promise.allSettled([
@@ -872,17 +881,17 @@ export function EncerramentosPage({visible=true}:{visible?:boolean}) {
     ]);
     if(activeRequest.current?.sequence===sequence)activeRequest.current=null;
     if(valid())setPending(false);
-  },[carteira,tipo,inicio,fim,escritorio,analista,etapa,invalidRange,filterKey]);
+  },[carteira,tipo,inicio,fim,escritorio,analista,etapa,invalidRange,filterKey,authReady]);
 
   useEffect(() => {
-    if(visible)void refresh();
+    if(visible && authReady)void refresh();
     const owner=runtimeScope();
     return()=>{
       // Release the lease synchronously: a new visible effect must not reuse a cancelled request.
       refreshSequence.current++;activeRequest.current=null;
       void runtimeQueries.cancelQueries({predicate:query=>query.queryKey[0]==='runtime-v2'&&query.queryKey[1]===owner&&query.queryKey[2]==='encerramentos'&&query.queryKey[3]===filterKey});
     };
-  },[refresh,visible,filterKey]);
+  },[refresh,visible,filterKey,authReady]);
   useEffect(() => () => {
     // React StrictMode runs effect cleanup/setup twice. Clearing the request
     // lease allows the second setup to load rather than showing blank KPIs.
@@ -890,10 +899,10 @@ export function EncerramentosPage({visible=true}:{visible?:boolean}) {
     activeRequest.current = null;
   },[]);
 
-  // Events drive normal updates. The 5-minute check recovers missed events.
+  // Recover after the V4 publisher's one-minute reconciliation cycle.
   useEffect(() => {
     const update = () => { if (visibleRef.current && !document.hidden) { void refresh(true); setSnapshotRevision(value => value + 1); } };
-    const id = window.setInterval(update,300000);
+    const id = window.setInterval(update,65000);
     const visible = update;
     document.addEventListener('visibilitychange', visible);
     return () => {window.clearInterval(id);document.removeEventListener('visibilitychange',visible);};
@@ -918,7 +927,7 @@ export function EncerramentosPage({visible=true}:{visible?:boolean}) {
     };
   },[refresh]);
   const shown = loadedKey === filterKey ? dados : null;
-  const analysts = blockKeys.analises===filterKey && analises ? analises.analistas : [];
+  const analysts = blockKeys.analises===filterKey && analises ? analises.analistas : shown?.analistas ?? [];
 
   return <div className="closing-page-v2 closing-page-v3" role="region" aria-label="Encerramentos">
     {(Object.keys(blockErrors).length > 0 || Boolean(error)) &&
@@ -946,7 +955,7 @@ export function EncerramentosPage({visible=true}:{visible?:boolean}) {
             setConsolidatedType(t);setActiveCard(null);
           } else {setTipoRecorte(t);setActiveCard('aptidoes');}
         }}/>
-      <AnalystsPanel analysts={analysts} unavailable={!analises || blockKeys.analises!==filterKey}/>
+      <AnalystsPanel analysts={analysts} unavailable={(!analises || blockKeys.analises!==filterKey) && !shown}/>
     </div>
     <TerritoryPanel dados={shown} etapa={etapa} analista={analista}/>
     {consolidatedType && blockKeys.aging===filterKey && agingMensal?.classificacoes &&
