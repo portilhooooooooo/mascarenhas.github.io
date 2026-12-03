@@ -14,7 +14,7 @@ import './andamentos.css';
  *
  * Every number comes from one CardState per indicator. Totals appear only when
  * all their parts are published (never an invented zero); a total with an
- * uncertified part is labelled with `partialLabel`.
+ * uncertified part retains its status in the accessible label.
  */
 export type AndamentoKey=
   |'fase_conhecimento'
@@ -80,10 +80,6 @@ function percentOf(s:CardState,t:Total){
   return hasValue(s)&&t.kind==='value'&&t.value>0?percent(s.value/t.value*100):'';
 }
 
-function Partial({on,label}:{on:boolean;label:string}){
-  return on?<span className="mba-data-tag mba-data-tag--warn andamentos-tag">{label}</span>:null;
-}
-
 type Props={
   stateFor:(key:AndamentoKey)=>CardState;
   onOpen?:(key:AndamentoKey)=>void;
@@ -108,17 +104,14 @@ export function AndamentosBoard({stateFor,onOpen,canOpen,partialLabel='não cert
     ?{kind:'value',value:all.reduce((acc,t)=>acc+(t as {value:number}).value,0),partial:all.some(isPartial)}:{kind:'none'};
   const totalText=(label:string,t:Total)=>label+': '+(t.kind==='loading'?'carregando':t.kind==='value'?formatCount(t.value)+(t.partial?', '+partialLabel:''):'valor não disponível');
 
-  const mainCards:{label:string;icon:LucideIcon;total:Total;key?:AndamentoKey;aside?:string}[]=[
-    {label:'Fase de conhecimento',icon:BookOpen,total:phase.conhecimento,key:'fase_conhecimento',aside:phase.conhecimento.kind==='value'?'sem sentença':undefined},
-    ...STAGES.map(s=>{
-      const procedente=percentOf(stageStates(s.key)[2],phase[s.key]);
-      return {label:s.label,icon:s.icon,total:phase[s.key],aside:procedente?procedente+' procedente':undefined};
-    }),
+  const mainCards:{label:string;icon:LucideIcon;total:Total;key?:AndamentoKey}[]=[
+    {label:'Fase de conhecimento',icon:BookOpen,total:phase.conhecimento,key:'fase_conhecimento'},
+    ...STAGES.map(s=>({label:s.label,icon:s.icon,total:phase[s.key]})),
   ];
-  const compact:{key:AndamentoKey;label:string;attention?:boolean}[]=[
+  const compact:{key:AndamentoKey;label:string}[]=[
     {key:'cumprimento_sentenca',label:'Cumprimento de sentença'},
-    {key:'suspensao',label:'Suspensos',attention:true},
-    {key:'pedido_bloqueio',label:'Pedido de bloqueio',attention:true},
+    {key:'suspensao',label:'Suspensos'},
+    {key:'pedido_bloqueio',label:'Pedido de bloqueio'},
   ];
 
   return <>
@@ -126,32 +119,27 @@ export function AndamentosBoard({stateFor,onOpen,canOpen,partialLabel='não cert
       {mainCards.map(card=>{
         const content=<>
           <div className="closing-kpi-top"><span>{card.label}</span><card.icon size={15} strokeWidth={1.7}/></div>
-          <div className="closing-card-value"><strong>{show(card.total)}</strong>
-            {card.aside&&<span className="closing-card-aside">{card.aside}</span>}
-            <Partial on={isPartial(card.total)} label={partialLabel}/></div>
+          <div className="closing-card-value"><strong>{show(card.total)}</strong></div>
         </>;
         return card.key&&openable(card.key)
           ?<button key={card.label} type="button" className="closing-card mba-metric-card" data-state={stateFor(card.key).kind}
             aria-label={metricAriaLabel(card.label,stateFor(card.key))+' — abrir relação de processos'} onClick={()=>onOpen!(card.key!)}>{content}</button>
           :<div key={card.label} className="closing-card mba-metric-card" aria-label={totalText(card.label,card.total)}>{content}</div>;
       })}
+      <div className="andamentos-compact-row">
       {compact.map(c=>{
         const s=stateFor(c.key);
         const t=asTotal(s);
-        const attention=c.attention&&t.kind==='value'&&t.value>0;
         const content=<>
-          <div className="closing-kpi-top"><span>{c.label}</span><Partial on={isPartial(t)} label={partialLabel}/></div>
+          <div className="closing-kpi-top"><span>{c.label}</span></div>
           <div className="closing-card-value"><strong>{show(t)}</strong></div>
         </>;
-        const cls='closing-card closing-card-compact mba-metric-card'+(attention?' is-attention':'');
+        const cls='closing-card closing-card-compact mba-metric-card';
         return openable(c.key)
           ?<button key={c.key} type="button" className={cls} data-state={s.kind}
             aria-label={metricAriaLabel(c.label,s)+' — abrir relação de processos'} onClick={()=>onOpen!(c.key)}>{content}</button>
           :<div key={c.key} className={cls} data-state={s.kind} aria-label={metricAriaLabel(c.label,s)}>{content}</div>;
       })}
-      <div className="closing-card closing-card-compact mba-metric-card is-final" aria-label={totalText('Total nas fases',inPhases)}>
-        <div className="closing-kpi-top"><span>Total nas fases</span><Partial on={isPartial(inPhases)} label={partialLabel}/></div>
-        <div className="closing-card-value"><strong>{show(inPhases)}</strong></div>
       </div>
     </section>
 
@@ -171,7 +159,7 @@ export function AndamentosBoard({stateFor,onOpen,canOpen,partialLabel='não cert
             const unknown=t.kind==='value'&&known.kind==='value'?Math.max(0,t.value-known.value):0;
             return <article key={stage.key} className="andamentos-stage" aria-label={totalText(stage.label,t)}>
               <div className="andamentos-stage-head"><span>{stage.label}</span>
-                <span className="andamentos-stage-total"><Partial on={isPartial(t)} label={partialLabel}/><strong>{show(t)}</strong></span></div>
+                <span className="andamentos-stage-total"><strong>{show(t)}</strong></span></div>
               <div className="closing-stack" aria-hidden="true">
                 {OUTCOMES.map((o,i)=>{const s=states[i];return hasValue(s)&&s.value>0?<i key={o.key} className={'outcome-'+o.key} style={{flexGrow:s.value}}/>:null;})}
               </div>
@@ -201,7 +189,6 @@ export function AndamentosBoard({stateFor,onOpen,canOpen,partialLabel='não cert
       <section className="mba-panel mba-span-2 andamentos-phases" aria-label="Distribuição por fase">
         <header className="closing-card-head">
           <h2>Distribuição por fase</h2>
-          {inPhases.kind==='value'&&<span className="closing-chip">{inPhases.partial?'Parcial':formatCount(inPhases.value)+' processos'}</span>}
         </header>
         {inPhases.kind==='value'&&inPhases.value>0?<>
           <div className="closing-stack closing-stack-lg" role="img" aria-label="Distribuição de processos por fase">

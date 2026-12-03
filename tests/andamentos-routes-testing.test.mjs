@@ -15,12 +15,14 @@ test('routes-testing renders the scoped Read Model instead of legacy Todos',()=>
   assert.match(page,/readModelEnabled\(\)\)return <ReadModelDashboard dashboard="andamentos"/);
 });
 
-test('uncertified source counts remain visible as partial with no false drilldown',()=>{
+test('uncertified source counts retain accessible status with no false drilldown or visual badge',()=>{
   const view=read('src/dashboard/ReadModelDashboard.tsx');
   const card=read('src/dashboard/metricState.tsx');
-  assert.match(view,/uncertifiedLabel=\{dashboard==='andamentos'\?'parcial':undefined\}/);
-  assert.match(view,/partialWithoutDetails=dashboard==='andamentos'&&state.kind==='uncertified'/);
-  assert.match(view,/rev&&!partialWithoutDetails/);
+  const board=read('src/dashboard/AndamentosBoard.tsx');
+  assert.match(view,/<AndamentosBoard partialLabel="parcial"/);
+  assert.match(view,/canOpen=\{\(_key,state\)=>Boolean\(rev\)&&state.kind!=='uncertified'\}/);
+  assert.match(board,/t\.partial\?', '\+partialLabel/);
+  assert.doesNotMatch(board,/<Partial|andamentos-tag|Total nas fases|is-attention|closing-card-aside/);
   assert.match(view,/ANDAMENTOS_REFRESH_MS=30000/);
   assert.match(view,/refetchInterval:visible&&\(isCadastro\|\|isAndamentos\)/);
   assert.match(card,/const tag=state.kind==='uncertified'&&originalTag&&uncertifiedLabel/);
