@@ -7,9 +7,9 @@ import {MetricCasesDialog,type CaseSource,cadastroCases} from './MetricCasesDial
 import './baseGeral.css';
 
 /**
- * GET /api/resultados/cadastro/cards (contract cadastro.cards.v3).
+ * GET /api/v4/resultados/cadastro/cards (contract cadastro.cards.v3).
  * Each card carries its own value/status/source; drilldown uses
- * GET /api/resultados/cadastro/processos with the same filters, category and
+ * GET /api/v4/resultados/cadastro/processos with the same filters, category and
  * the summary `revision`, so count and list come from the same pinned revision.
  */
 type Summary={contract_version?:string;portfolio_id?:string;portfolio_kind?:'ENTER'|'REGULAR';status?:string;
@@ -74,7 +74,7 @@ function Content({filters={},active=true,children}:Props){
     enabled:Boolean(active&&portfolio&&api),
     refetchInterval:active?REFRESH_MS:false,
     queryFn:async({signal})=>{
-      const body=await api!.request<Summary>('/api/resultados/cadastro/cards'+(qs?'?'+qs:''),{signal});
+      const body=await api!.request<Summary>('/api/v4/resultados/cadastro/cards'+(qs?'?'+qs:''),{signal});
       if(body?.portfolio_id&&body.portfolio_id!==portfolio)throw Object.assign(new Error('Resposta de outra carteira descartada.'),{status:502});
       return body;
     },
