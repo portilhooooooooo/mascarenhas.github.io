@@ -9,7 +9,7 @@ import {DashboardRecovery} from './dashboardFeedback';
 import './baseGeral.css';
 
 /**
- * GET /api/resultados/andamentos/cards[?office=].
+ * GET /api/v4/resultados/andamentos/cards[?office=].
  * Preferred contract: `cards[<KIND>] = {value,status|data_status,source,...}`.
  * Legacy contract (metrics.by_event_kind) carries no certification, so its
  * numbers are always labelled "não certificado". A kind missing from the
@@ -17,7 +17,7 @@ import './baseGeral.css';
  */
 type CardSummary={status?:string;portfolio_id?:string;cards?:Record<string,BackendCard>;
   metrics?:{by_event_kind?:Record<string,number|null>;fase_conhecimento?:number|null};
-  charts?:{offices?:string[]};limitations?:string[]};
+  charts?:{offices?:string[]};limitations?:string[];phase_totals?:Record<'sentenca'|'recursal'|'transito',BackendCard>;coverage?:{total:number;unknown_phase:number;reported:number;observed:number}};
 const cache=new QueryClient({defaultOptions:{queries:{retry:false,staleTime:75000,refetchOnWindowFocus:false}}});
 /** Backend KIND per board indicator. Trânsito is always split by outcome. */
 const cards:{key:string;board:AndamentoKey}[]=[
@@ -61,8 +61,9 @@ function Content({visible}:{visible:boolean}){
   const portfolio=currentPortfolio();
   const summary=useQuery({queryKey:['resultados','andamentos','published-cards',runtimeScope(),portfolio,office,revision],
     enabled:Boolean(visible&&portfolio&&api),
+    refetchInterval:visible?30000:false,
     queryFn:async({signal})=>{
-      const body=await api!.request<CardSummary>('/api/resultados/andamentos/cards'+(office?'?office='+encodeURIComponent(office):''),{signal});
+      const body=await api!.request<CardSummary>('/api/v4/resultados/andamentos/cards'+(office?'?office='+encodeURIComponent(office):''),{signal});
       if(body?.portfolio_id&&body.portfolio_id!==portfolio)throw Object.assign(new Error('Resposta de outra carteira descartada.'),{status:502});
       return body;
     },
@@ -90,14 +91,13 @@ function Content({visible}:{visible:boolean}){
       <span className="andamentos-filter-context">Posição atual da carteira · processos por fase e resultado</span>
     </div>
     {failed&&<p className="closing-stale-note" role="status">Indicadores de andamentos indisponíveis no momento. Nenhum valor é estimado.</p>}
-    <AndamentosBoard stateFor={boardState}/>
-    <ReadModelDashboard dashboard="andamentos" visible={visible}/>
+    <AndamentosBoard stateFor={boardState} partialLabel="parcial" phaseTotals={data?.phase_totals?{sentenca:classifyCard(data.phase_totals.sentenca,data.status),recursal:classifyCard(data.phase_totals.recursal,data.status),transito:classifyCard(data.phase_totals.transito,data.status)}:undefined} unknownPhase={data?.coverage?.unknown_phase}/>
   </section>;
 }
 // V3 staging uses one authoritative, revision-bound card set, never legacy
 // counters next to a second Read Model panel. Production remains unchanged
 // until its explicit Dashboard V1 release flag is enabled.
 export function AndamentosCardsPage({visible=true}:{visible?:boolean}){
-  if(readModelEnabled())return <ReadModelDashboard dashboard="andamentos" visible={visible}/>;
+  if((import.meta.env.MODE==='routes-testing'||import.meta.env.MODE==='staging')&&readModelEnabled())return <ReadModelDashboard dashboard="andamentos" visible={visible}/>;
   return <QueryClientProvider client={cache}><Content visible={visible}/></QueryClientProvider>;
 }

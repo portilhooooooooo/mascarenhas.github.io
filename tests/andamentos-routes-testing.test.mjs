@@ -11,7 +11,8 @@ test('routes-testing renders the scoped Read Model instead of legacy Todos',()=>
   const packageJson=JSON.parse(read('package.json'));
   assert.match(packageJson.scripts['build:routes-testing'],/vite build --mode routes-testing/);
   assert.match(view,/import\.meta\.env\.MODE==='routes-testing'/);
-  assert.match(page,/if\(readModelEnabled\(\)\)return <ReadModelDashboard dashboard="andamentos"/);
+  assert.match(page,/import\.meta\.env\.MODE==='routes-testing'/);
+  assert.match(page,/readModelEnabled\(\)\)return <ReadModelDashboard dashboard="andamentos"/);
 });
 
 test('uncertified source counts remain visible as partial with no false drilldown',()=>{

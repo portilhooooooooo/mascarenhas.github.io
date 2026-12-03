@@ -89,14 +89,18 @@ type Props={
   onOpen?:(key:AndamentoKey)=>void;
   canOpen?:(key:AndamentoKey,state:CardState)=>boolean;
   partialLabel?:string;
+  phaseTotals?:Partial<Record<Stage,CardState>>;
+  unknownPhase?:number;
 };
 
-export function AndamentosBoard({stateFor,onOpen,canOpen,partialLabel='não certificado'}:Props){
+export function AndamentosBoard({stateFor,onOpen,canOpen,partialLabel='não certificado',phaseTotals,unknownPhase}:Props){
   const openable=(key:AndamentoKey)=>{const s=stateFor(key);return Boolean(onOpen)&&hasValue(s)&&(canOpen?canOpen(key,s):true);};
   const stageStates=(stage:Stage)=>OUTCOMES.map(o=>stateFor(cell(stage,o.key)));
   const phase:Record<typeof PHASES[number]['key'],Total>={
     conhecimento:asTotal(stateFor('fase_conhecimento')),
-    sentenca:sum(stageStates('sentenca')),recursal:sum(stageStates('recursal')),transito:sum(stageStates('transito')),
+    sentenca:phaseTotals?.sentenca?asTotal(phaseTotals.sentenca):sum(stageStates('sentenca')),
+    recursal:phaseTotals?.recursal?asTotal(phaseTotals.recursal):sum(stageStates('recursal')),
+    transito:phaseTotals?.transito?asTotal(phaseTotals.transito):sum(stageStates('transito')),
     cumprimento:asTotal(stateFor('cumprimento_sentenca')),
   };
   const all=Object.values(phase);
@@ -163,6 +167,8 @@ export function AndamentosBoard({stateFor,onOpen,canOpen,partialLabel='não cert
           {STAGES.map(stage=>{
             const states=stageStates(stage.key);
             const t=phase[stage.key];
+            const known=sum(states);
+            const unknown=t.kind==='value'&&known.kind==='value'?Math.max(0,t.value-known.value):0;
             return <article key={stage.key} className="andamentos-stage" aria-label={totalText(stage.label,t)}>
               <div className="andamentos-stage-head"><span>{stage.label}</span>
                 <span className="andamentos-stage-total"><Partial on={isPartial(t)} label={partialLabel}/><strong>{show(t)}</strong></span></div>
@@ -186,6 +192,7 @@ export function AndamentosBoard({stateFor,onOpen,canOpen,partialLabel='não cert
                       aria-label={metricAriaLabel(ANDAMENTO_LABELS[key],s)}>{body}</div>;
                 })}
               </div>
+              {unknown>0&&<p className="andamentos-note">Mérito não identificado: {formatCount(unknown)}</p>}
             </article>;
           })}
         </div>
@@ -207,6 +214,7 @@ export function AndamentosBoard({stateFor,onOpen,canOpen,partialLabel='não cert
               <strong>{formatCount(v)}</strong><small>{percent(v/inPhases.value*100)}</small>
             </div>;})}
           </div>
+          {typeof unknownPhase==='number'&&unknownPhase>0&&<p className="andamentos-note">Sem fase determinada: {formatCount(unknownPhase)}</p>}
           <p className="andamentos-note">Suspensões e pedidos de bloqueio coexistem com a fase do processo e não entram nesta soma.</p>
         </>:<p className="closing-nodata">{inPhases.kind==='loading'?'Carregando distribuição…':inPhases.kind==='value'?'Nenhum processo publicado nas fases.':'Distribuição disponível quando todas as fases forem publicadas.'}</p>}
       </section>

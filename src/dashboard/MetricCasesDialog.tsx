@@ -5,7 +5,7 @@ import {useCaseCsvExport} from './metricCsv';
 
 /**
  * One drilldown dialog for both contracts:
- *  - Cadastro: GET /api/resultados/cadastro/processos (offset pages, CNJ rows)
+ *  - Cadastro: GET /api/v4/resultados/cadastro/processos (offset pages, CNJ rows)
  *  - Dashboard V1: GET /api/dashboard/v1/<d>/metrics/<m>/cases (keyset cursor, canonical case IDs)
  * The dialog never fabricates a total: 409/absent detail is shown as unavailable.
  */
@@ -119,7 +119,7 @@ export function cadastroCases(category:string,label:string,filters:URLSearchPara
     exportPageSize:50,
     exportName:['cadastro',category,'rev'+revision,filters.get('entry_start'),filters.get('entry_end'),filters.get('situation')].filter(Boolean).join('_'),
     exportColumns:['CNJ','Pasta','Situação','UF','Data entrada','Produto'],
-    source:'Fonte: /api/resultados/cadastro/processos · categoria '+category+' · revisão '+revision,
+    source:'Fonte: /api/v4/resultados/cadastro/processos · categoria '+category+' · revisão '+revision,
     columns:['CNJ','Pasta','Situação','UF','Data entrada','Produto'],
     async load(_cursor,page,signal,size=pageSize){
       const api=getApi();
@@ -127,7 +127,7 @@ export function cadastroCases(category:string,label:string,filters:URLSearchPara
       const params=new URLSearchParams(filters);
       params.set('category',category);params.set('revision',revision);
       params.set('page',String(page));params.set('page_size',String(size));
-      const body=await api.request<CadastroList>('/api/resultados/cadastro/processos?'+params,{signal});
+      const body=await api.request<CadastroList>('/api/v4/resultados/cadastro/processos?'+params,{signal});
       if(body?.revision&&body.revision!==revision)
         throw Object.assign(new Error('Resposta de detalhe incompatível com a revisão solicitada.'),{status:502});
       if(!body||body.total===null||body.total===undefined)return {rows:[],total:null,next:null,status:body?.status,reasons:body?.blockers||['DETAIL_UNAVAILABLE']};
