@@ -79,16 +79,13 @@ function LoginPage() {
       <div className="mb-landing-frame">
         <header className="react-login-header" aria-label="Mascarenhas Barbosa Backoffice">
           <div className="react-login-brand">
-            <img src="/favicon-white.svg?v=20261013-original-mark" alt="" aria-hidden="true"/>
+            <img src="/favicon-copper.svg?v=20261116-cobre" alt="" aria-hidden="true"/>
             <span>Mascarenhas Barbosa<small>BACKOFFICE</small></span>
           </div>
-          <span className="mb-landing-badge">Acesso restrito</span>
         </header>
         <main className="react-login-main">
           <section className="react-login-access" aria-labelledby="react-login-title">
-            <span className="mb-landing-eyebrow"><i aria-hidden="true"/>Backoffice jurídico</span>
-            <h1 id="react-login-title">Gestão jurídica.<span className="mb-landing-highlight">Operação integrada.</span></h1>
-            <p className="react-login-subtitle">Plataforma de gestão de processos, atividades operacionais e indicadores do escritório.</p>
+            <h1 id="react-login-title">Explore como<span className="mb-landing-highlight">estamos trabalhando.</span></h1>
             <div className="react-login-form">
               <button className="react-login-corporate" type="button"
                 onClick={() => void startMicrosoftLogin()} disabled={authState.busy} aria-busy={authState.busy}>
@@ -105,7 +102,7 @@ function LoginPage() {
                 <label className="react-login-field" htmlFor="login-display-email">
                   <span>E-mail corporativo</span>
                   <input id="login-display-email" name="display-email" type="email" inputMode="email" required
-                    autoComplete="email" placeholder="nome@mascarenhasbarbosa.com.br" value={email}
+                    autoComplete="email" placeholder="@mascarenhasbarbosa.com.br" value={email}
                     disabled={authState.busy} onChange={event => setEmail(event.target.value)}/>
                 </label>
                 <button className="react-login-primary" type="submit"
