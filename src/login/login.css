@@ -406,12 +406,13 @@ body[data-react-login="true"] .login-screen { background:#ebe7e0; }
   content:"";width:6px;height:6px;border-radius:50%;background:#a9684a;
 }
 #login-view .mb-landing .react-login-main {
-  max-width:1360px;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);
+  max-width:none;grid-template-columns:minmax(0,min(43vw,594px)) minmax(0,1fr);
   column-gap:clamp(32px,5vw,84px);align-items:center;
   padding:clamp(16px,3vh,36px) clamp(22px,3.4vw,52px) clamp(32px,6vh,76px);
+  padding-inline-start:max(clamp(22px,3.4vw,52px),calc((100% - 1360px)/2 + 78px));
 }
 #login-view .mb-landing .react-login-access {
-  width:min(520px,100%);justify-self:center;
+  width:fit-content;min-width:0;max-width:100%;justify-self:start;
   min-height:clamp(330px,59vh,540px);padding:24px 0 0;
 }
 #login-view .mb-landing-eyebrow {
@@ -420,7 +421,7 @@ body[data-react-login="true"] .login-screen { background:#ebe7e0; }
 }
 #login-view .mb-landing-eyebrow i { width:6px;height:6px;border-radius:50%;background:#b97a58; }
 #login-view .mb-landing .react-login-access h1 {
-  max-width:none;margin:0 0 28px;text-align:left;color:#1f1d1b;
+  width:auto;max-width:none;margin:0 0 38px;text-align:left;color:#1f1d1b;
   font:650 clamp(34px,3.2vw,52px)/1.12 Inter,ui-sans-serif,system-ui,sans-serif;
   letter-spacing:-.045em;text-wrap:normal;
 }
@@ -431,7 +432,7 @@ body[data-react-login="true"] .login-screen { background:#ebe7e0; }
   margin:0 0 26px;max-width:440px;color:#6b655f;font-size:14px;line-height:1.6;
 }
 #login-view .mb-landing .react-login-form {
-  width:100%;max-width:420px;padding:20px;gap:14px;border-radius:14px;
+  width:100%;min-width:0;max-width:none;padding:20px;gap:14px;border-radius:14px;
   box-shadow:0 8px 24px -18px rgba(45,37,28,.18);
 }
 #login-view .mb-landing .react-login-corporate {
@@ -448,7 +449,7 @@ body[data-react-login="true"] .login-screen { background:#ebe7e0; }
 }
 #login-view .mb-landing .react-login-visual {
   aspect-ratio:auto;height:clamp(330px,59vh,540px);border-radius:18px;
-  inset-inline-start:clamp(16px,2.6vw,48px);
+  min-width:0;width:100%;
   border:1px solid #ddd6cc;overflow:hidden;background:#e8e3db;
 }
 #login-view .mb-landing .react-login-visual video { border-radius:inherit; }
@@ -458,7 +459,7 @@ body[data-react-login="true"] .login-screen { background:#ebe7e0; }
   #login-view .mb-landing-frame { min-height:100dvh;border-radius:0;border:0; }
   #login-view .mb-landing .react-login-header { height:64px;padding-inline:20px; }
   #login-view .mb-landing .react-login-main { grid-template-columns:1fr;padding:28px 20px 40px; }
-  #login-view .mb-landing .react-login-access { width:min(420px,100%);min-height:0;padding:0; }
+  #login-view .mb-landing .react-login-access { width:fit-content;max-width:100%;min-height:0;padding:0;justify-self:center; }
   #login-view .mb-landing .react-login-visual { display:none; }
 }
 @media(max-width:480px) {
