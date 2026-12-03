@@ -75,49 +75,71 @@ function LoginPage() {
   const preparing = authState.busy || validating;
 
   return <>
-    <div className="react-login-view">
-      <header className="react-login-header" aria-label="Mascarenhas Barbosa Backoffice">
-        <div className="react-login-brand">
-          <img src="/favicon-white.svg?v=20261013-original-mark" alt="" aria-hidden="true"/>
-          <span>Mascarenhas Barbosa<small>BACKOFFICE</small></span>
-        </div>
-      </header>
-      <main className="react-login-main">
-        <section className="react-login-access" aria-labelledby="react-login-title">
-          <h1 id="react-login-title">Explore como estamos trabalhando</h1>
-          <div className="react-login-form">
-            <button className="react-login-corporate" type="button"
-              onClick={() => void startMicrosoftLogin()} disabled={authState.busy} aria-busy={authState.busy}>
-              <svg className="react-login-microsoft-symbol" aria-hidden="true" viewBox="0 0 24 24">
-                <path fill="#F35325" d="M1 1h10v10H1z"/>
-                <path fill="#81BC06" d="M13 1h10v10H13z"/>
-                <path fill="#05A6F0" d="M1 13h10v10H1z"/>
-                <path fill="#FFBA08" d="M13 13h10v10H13z"/>
-              </svg>
-              Continuar com a Microsoft
-            </button>
-            <div className="react-login-divider" aria-hidden="true">OU</div>
-            <form className="react-login-email-form" onSubmit={submitEmail}>
-              <label className="react-login-field" htmlFor="login-display-email">
-                <span>E-mail corporativo</span>
-                <input id="login-display-email" name="display-email" type="email" inputMode="email" required
-                  autoComplete="email" placeholder="Digite seu e-mail corporativo" value={email}
-                  disabled={authState.busy} onChange={event => setEmail(event.target.value)}/>
-              </label>
-              <button className="react-login-primary" type="submit"
-                aria-busy={authState.busy} disabled={authState.busy}>Continuar</button>
-            </form>
+    <div className="react-login-view mb-landing">
+      <div className="mb-landing-frame">
+        <header className="react-login-header" aria-label="Mascarenhas Barbosa Backoffice">
+          <div className="react-login-brand">
+            <img src="/favicon-white.svg?v=20261013-original-mark" alt="" aria-hidden="true"/>
+            <span>Mascarenhas Barbosa<small>BACKOFFICE</small></span>
           </div>
-          {authState.error ? <div className="react-login-error" role="alert">{authState.error}</div> : null}
-        </section>
-        <aside className="react-login-visual" aria-label="Identidade visual Mascarenhas Barbosa">
-          <video autoPlay muted playsInline loop preload="auto"
-            poster="/assets/mascarenhas-login-poster.jpg?v=20261027-3b74ad84"
-            aria-label="Vídeo institucional do escritório Mascarenhas Barbosa">
-            <source src="/assets/mascarenhas-login.mp4?v=20261027-3b74ad84" type="video/mp4"/>
-          </video>
-        </aside>
-      </main>
+          <nav className="mb-landing-nav" aria-label="Módulos">
+            <span>Processos</span><span>Tarefas</span><span>Protocolos</span><span>Indicadores</span>
+          </nav>
+          <span className="mb-landing-badge">Acesso restrito</span>
+        </header>
+        <main className="react-login-main">
+          <section className="react-login-access" aria-labelledby="react-login-title">
+            <span className="mb-landing-eyebrow"><i aria-hidden="true"/>Backoffice jurídico</span>
+            <h1 id="react-login-title">A operação do escritório, <em>em um só lugar.</em></h1>
+            <p className="react-login-subtitle">Processos, tarefas, protocolos e indicadores da equipe,
+              organizados para quem acompanha a carteira todos os dias.</p>
+            <div className="react-login-form">
+              <button className="react-login-corporate" type="button"
+                onClick={() => void startMicrosoftLogin()} disabled={authState.busy} aria-busy={authState.busy}>
+                <svg className="react-login-microsoft-symbol" aria-hidden="true" viewBox="0 0 24 24">
+                  <path fill="#F35325" d="M1 1h10v10H1z"/>
+                  <path fill="#81BC06" d="M13 1h10v10H13z"/>
+                  <path fill="#05A6F0" d="M1 13h10v10H1z"/>
+                  <path fill="#FFBA08" d="M13 13h10v10H13z"/>
+                </svg>
+                Continuar com a Microsoft
+              </button>
+              <div className="react-login-divider" aria-hidden="true">OU</div>
+              <form className="react-login-email-form" onSubmit={submitEmail}>
+                <label className="react-login-field" htmlFor="login-display-email">
+                  <span>E-mail corporativo</span>
+                  <input id="login-display-email" name="display-email" type="email" inputMode="email" required
+                    autoComplete="email" placeholder="nome@mascarenhasbarbosa.com.br" value={email}
+                    disabled={authState.busy} onChange={event => setEmail(event.target.value)}/>
+                </label>
+                <button className="react-login-primary" type="submit"
+                  aria-busy={authState.busy} disabled={authState.busy}>Continuar</button>
+              </form>
+            </div>
+            {authState.error ? <div className="react-login-error" role="alert">{authState.error}</div> : null}
+          </section>
+          <aside className="react-login-visual" aria-label="Identidade visual Mascarenhas Barbosa">
+            <video autoPlay muted playsInline loop preload="auto"
+              poster="/assets/mascarenhas-login-poster.jpg?v=20261027-3b74ad84"
+              aria-label="Vídeo institucional do escritório Mascarenhas Barbosa">
+              <source src="/assets/mascarenhas-login.mp4?v=20261027-3b74ad84" type="video/mp4"/>
+            </video>
+            <div className="mb-landing-card" aria-hidden="true">
+              <strong>No backoffice hoje</strong>
+              <ul>
+                <li className="is-done">Prazos monitorados</li>
+                <li className="is-done">Protocolos organizados</li>
+                <li className="is-done">Tarefas distribuídas</li>
+                <li>Indicadores atualizados</li>
+              </ul>
+            </div>
+          </aside>
+        </main>
+        <footer className="mb-landing-strip" aria-label="Áreas atendidas">
+          <span className="mb-landing-strip-label">Uma base para<br/>toda a equipe</span>
+          <ul><li>Processos</li><li>Tarefas</li><li>Protocolos</li><li>Acordos</li><li>Indicadores</li></ul>
+        </footer>
+      </div>
     </div>
     {overlayRoot ? createPortal(<InstitutionalLoading visible={preparing}/>, overlayRoot) : null}
   </>;

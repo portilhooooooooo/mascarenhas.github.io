@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 const read = path => readFileSync(new URL('../'+path,import.meta.url),'utf8');
 const login=read('src/login/main.tsx'), css=read('src/login/login.css');
-assert.match(login,/Explore como estamos trabalhando/);
+assert.match(login,/A operação do escritório, <em>em um só lugar\.<\/em>/);
 assert.match(login,/Continuar com a Microsoft/);
 assert.match(login,/id="login-display-email"/);
 assert.match(login,/MBA_AUTH\?\.startMicrosoftLogin/);
