@@ -104,16 +104,23 @@ export function PortfolioSwitcher() {
     if (nextId === active.id) return;
     const setPortfolioId = shellWindow.MBA_API?.setPortfolioId;
     if (!setPortfolioId) return;
-    // The next page load shows a random institutional scene while the new
+    // The next page load shows the institutional loading screen while the new
     // portfolio's permissions and data are revalidated. No extra network call.
-    try { window.sessionStorage.setItem('mba-institutional-portfolio-switch-v1', '1'); }
+    try {
+      window.sessionStorage.setItem('mba-institutional-portfolio-switch-v1', '1');
+      const label = options.find(option => option.id === nextId)?.label;
+      if (label) window.sessionStorage.setItem('mba-institutional-portfolio-label-v1', label);
+    }
     catch { /* Storage may be unavailable; switching must still work. */ }
     try {
       setPortfolioId(nextId);
       // Existing reload clears all module state and API caches across portfolios.
       window.location.reload();
     } catch (error) {
-      try { window.sessionStorage.removeItem('mba-institutional-portfolio-switch-v1'); }
+      try {
+        window.sessionStorage.removeItem('mba-institutional-portfolio-switch-v1');
+        window.sessionStorage.removeItem('mba-institutional-portfolio-label-v1');
+      }
       catch { /* No persisted marker to clean. */ }
       throw error;
     }

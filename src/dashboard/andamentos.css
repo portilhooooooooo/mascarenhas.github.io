@@ -1,0 +1,44 @@
+/* Andamentos · mesma régua V3 de Encerramentos (mba-ruler, closing-card, mba-panel, --mba-data-*). */
+.andamentos-page .closing-filter-row.closing-filter-row--standard{grid-template-columns:minmax(250px,1.15fr) minmax(0,2fr)}
+.andamentos-filter-context{align-self:center;justify-self:end;font-size:11px;color:var(--closing-muted);text-align:right;line-height:1.4}
+.andamentos-page .closing-card-value .andamentos-tag{margin-left:auto;align-self:center}
+.andamentos-page .closing-kpi-top .andamentos-tag{align-self:center}
+
+/* Paleta: resultados seguem os tipos de Encerramentos; fases seguem a rampa tone-0..4. */
+.closing-page-v3 .outcome-procedente{background:var(--mba-data-2)}
+.closing-page-v3 .outcome-extincao{background:var(--mba-data-4)}
+.closing-page-v3 .outcome-improcedente{background:var(--mba-data-5)}
+.closing-page-v3 .phase-0{background:var(--mba-data-1)}
+.closing-page-v3 .phase-1{background:var(--mba-data-2)}
+.closing-page-v3 .phase-2{background:var(--mba-data-3)}
+.closing-page-v3 .phase-3{background:var(--mba-data-4)}
+.closing-page-v3 .phase-4{background:var(--mba-data-5)}
+
+/* Resultado por fase decisória: três faixas empilhadas, como "Aptidões por aging". */
+.andamentos-legend{display:inline-flex;flex-wrap:wrap;justify-content:flex-end;gap:4px 12px;font-size:10.5px;color:var(--mba-text-2,#67615c)}
+.andamentos-legend>span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.andamentos-legend i{display:block}
+.andamentos-stages{display:flex;flex-direction:column;justify-content:space-between;gap:12px}
+.andamentos-stage{display:flex;flex-direction:column;gap:8px;min-width:0}
+.andamentos-stage+.andamentos-stage{padding-top:12px;border-top:1px solid var(--closing-line)}
+.andamentos-stage-head{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;color:var(--mba-text-2,#67615c);font-weight:500}
+.andamentos-stage-total{display:inline-flex;align-items:center;gap:8px}
+.andamentos-stage-total strong{font-size:17px;font-weight:650;letter-spacing:-.03em;color:var(--closing-ink);font-variant-numeric:tabular-nums}
+.andamentos-outcome-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.andamentos-outcome{padding:2px 4px;margin:-2px -4px;border:0;border-radius:6px;background:transparent;font:inherit;color:inherit;text-align:left}
+button.andamentos-outcome{cursor:pointer}
+button.andamentos-outcome:hover,button.andamentos-outcome:focus-visible{background:var(--mba-subtle,#f6f3f0)}
+.andamentos-outcome[data-state="uncertified"] strong{color:var(--mba-text-2,#67615c)}
+
+/* Distribuição por fase: mesma lista de "Composição dos encerramentos". */
+.andamentos-kind{cursor:default}
+.andamentos-kind:hover{background:transparent}
+.andamentos-note{margin:auto 0 0;padding-top:10px;font-size:10.5px;line-height:1.45;color:var(--closing-muted)}
+
+@media(max-width:640px){
+  .andamentos-page .closing-filter-row.closing-filter-row--standard{grid-template-columns:1fr}
+  .andamentos-filter-context{justify-self:start;text-align:left}
+  .andamentos-outcomes .closing-card-head{flex-wrap:wrap}
+  .andamentos-legend{justify-content:flex-start}
+}
+@media(max-width:420px){.andamentos-outcome-row{gap:8px}.andamentos-page .closing-aging-item strong{font-size:15px}}

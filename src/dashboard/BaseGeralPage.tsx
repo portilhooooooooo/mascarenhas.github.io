@@ -10,6 +10,8 @@ import {
 } from 'lucide-react';
 import { getClosingCases } from './operacaoEncerramentosService';
 import './baseGeral.css';
+import './encerramentos.css';
+import './cadastro.css';
 import {DateRangePicker} from './DateRangePicker';
 
 type Row = { label: string; value: number };
@@ -328,8 +330,8 @@ export function BaseGeralPage({visible=true,cardsOnly=false}:{visible?:boolean;c
     return () => { document.body.style.overflow = previous; window.removeEventListener('keydown', keydown); };
   }, [detail, revenueOpen]);
   const detailLabel = detail === 'injunction' ? 'Tutelas' : detail ? catalog.find(item => item.key === detail)?.label : '';
-  return <section className="base-geral-page" aria-label={cardsOnly ? 'Cadastro no CPJ' : 'Base Geral da carteira processual'}>
-    <div className={cardsOnly ? "base-geral-filters base-geral-filters--pair" : "base-geral-filters"}>
+  return <section className={cardsOnly ? 'base-geral-page closing-page-v2 closing-page-v3 cadastro-v3' : 'base-geral-page'} aria-label={cardsOnly ? 'Cadastro no CPJ' : 'Base Geral da carteira processual'}>
+    <div className={cardsOnly ? "base-geral-filters base-geral-filters--pair closing-filter-row closing-filter-row--standard" : "base-geral-filters"}>
       <DateRangePicker label={cardsOnly ? "Entrada" : "Período da entrada"} start={entryStart} end={entryEnd} onChange={(start,end)=>{setEntryStart(start);setEntryEnd(end)}}/>
       <Select label="Situação" value={situation} onChange={setSituation} options={[
         {value:'',label:'Todas'}, {value:'active',label:'Em andamento'},
@@ -346,16 +348,18 @@ export function BaseGeralPage({visible=true,cardsOnly=false}:{visible?:boolean;c
     {!cardsOnly && billingError && portfolio === 'agibank_mba' && canViewBilling && <DashboardRecovery hasSnapshot={Boolean(currentBilling)} onRetry={() => void refreshBilling(true)} retrying={billingPending}/>}
     {cardsOnly ? <CadastroCpjCards active={visible} filters={{entry_start: entryStart || undefined, entry_end: entryEnd || undefined, situation: situation || undefined}}>
       {({cards,agingCards,products})=><>
-      <div className="base-geral-kpis cadastro-cards" aria-label="Situação dos cadastros no CPJ">
+      <section className="mba-ruler cadastro-cards" aria-label="Situação dos cadastros no CPJ">
         {cards}
+      </section>
+      <section className="mba-ruler cadastro-compact" aria-label="Carteira e faturamento">
+        {agingCards}
         {portfolio === 'agibank_mba' && canViewBilling && <button type="button"
           className="base-geral-card mba-metric-card base-geral-revenue-card"
           aria-label="Detalhar faturamento" disabled={estimatedRevenue === null} onClick={() => setRevenueOpen(true)}>
           <span className="base-geral-card-top"><span>Faturamento</span><Wallet size={14} strokeWidth={1.7}/></span>
           <strong>{billingPending && !currentBilling ? <MetricDots/> : money(estimatedRevenue)}</strong>
         </button>}
-        {agingCards}
-      </div>
+      </section>
       {products}
       </>}
     </CadastroCpjCards> : <>
