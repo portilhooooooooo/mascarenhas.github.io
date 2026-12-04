@@ -374,19 +374,19 @@ body[data-react-login="true"] .login-screen {
 
 
 /* LANDING_INSTITUTIONAL_20261203
- * Portal de acesso: moldura opaca, tipografia Inter e mídia institucional.
+ * Portal de acesso: fundo contínuo, tipografia Inter e mídia institucional.
  * Sem menus decorativos ou cartões sobre o vídeo. Autenticação inalterada.
  */
-body[data-react-login="true"] .login-screen { background:#ebe7e0; }
+body[data-react-login="true"] .login-screen { background:#f8f6f2; }
 #login-view .react-login-view.mb-landing {
   display:block;min-height:100dvh;padding:clamp(10px,1.4vw,20px);
-  background:#ebe7e0;color:#1f1d1b;
+  background:#f8f6f2;color:#1f1d1b;
 }
 #login-view .mb-landing-frame {
   min-height:calc(100dvh - 2 * clamp(10px,1.4vw,20px));
   display:grid;grid-template-rows:auto minmax(0,1fr);
-  background:#f8f6f2;border:1px solid #e2ddd5;border-radius:24px;
-  box-shadow:0 12px 36px -24px rgba(40,30,20,.18);
+  background:transparent;border:0;border-radius:0;
+  box-shadow:none;
   overflow:hidden;
 }
 #login-view .mb-landing .react-login-header {
@@ -422,7 +422,7 @@ body[data-react-login="true"] .login-screen { background:#ebe7e0; }
 #login-view .mb-landing-eyebrow i { width:6px;height:6px;border-radius:50%;background:#b97a58; }
 #login-view .mb-landing .react-login-access h1 {
   width:auto;max-width:none;margin:0 0 38px;text-align:left;color:#1f1d1b;
-  font:650 clamp(34px,3.2vw,52px)/1.12 Inter,ui-sans-serif,system-ui,sans-serif;
+  font:650 clamp(34px,3.2vw,52px)/1.02 Inter,ui-sans-serif,system-ui,sans-serif;
   letter-spacing:-.045em;text-wrap:normal;
 }
 #login-view .mb-landing-highlight {
