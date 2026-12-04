@@ -1,5 +1,5 @@
 /*
- * Login editorial: referências Claude (estrutura e tipografia) + marca Mascarenhas.
+ * Login institucional: tipografia do Backoffice e marca Mascarenhas.
  * Nenhuma navegação de produção é alterada; a mídia à direita é opcional.
  */
 #login-view .react-login-view,
@@ -40,7 +40,7 @@ body[data-react-login="true"] #login-error { display:none!important; }
   height:40px;width:56px;object-fit:contain;
 }
 #login-view .react-login-brand>span {
-  font:400 20px/1.13 Georgia,"Times New Roman",serif;
+  font:400 20px/1.13 Inter,ui-sans-serif,system-ui,sans-serif;
   letter-spacing:-.028em;
 }
 #login-view .react-login-brand small {
@@ -61,7 +61,7 @@ body[data-react-login="true"] #login-error { display:none!important; }
 }
 #login-view .react-login-access h1 {
   margin:0 0 13px;
-  font:400 clamp(37px,3.35vw,61px)/1.08 Georgia,"Times New Roman",serif;
+  font:400 clamp(37px,3.35vw,61px)/1.08 Inter,ui-sans-serif,system-ui,sans-serif;
   letter-spacing:-.043em;color:#f8f3ef;
   text-wrap:balance;
   text-align:left;
@@ -169,7 +169,7 @@ body[data-react-login="true"] #login-error { display:none!important; }
 }
 #login-view .react-login-visual-caption strong {
   display:block;max-width:min(540px,100%);text-wrap:balance;
-  font:400 clamp(22px,2.2vw,33px)/1.16 Georgia,serif;
+  font:400 clamp(22px,2.2vw,33px)/1.16 Inter,ui-sans-serif,system-ui,sans-serif;
   letter-spacing:-.02em;color:#fff6ef;
 }
 @media(max-width:880px) {
@@ -225,7 +225,7 @@ body[data-react-login="true"] #login-error { display:none!important; }
 #login-view .react-login-visual-caption span{color:#e4b294}
 #login-view .react-login-visual-caption strong{
   max-width:570px;
-  font:400 clamp(25px,2.35vw,36px)/1.15 Georgia,'Times New Roman',serif;
+  font:400 clamp(25px,2.35vw,36px)/1.15 Inter,ui-sans-serif,system-ui,sans-serif;
   letter-spacing:-.025em;
 }
 #login-transition-root { position:relative;z-index:25000; }
@@ -270,7 +270,7 @@ body.mba-auth-transition-hold .login-screen {visibility:hidden!important}
 #login-view .react-login-access { width:min(420px,100%); padding:10px 0 28px; }
 #login-view .react-login-access h1 {
   width:100%; max-width:420px; margin:0 0 25px;
-  font:400 clamp(36px,3vw,46px)/1.13 Georgia,"Times New Roman",serif;
+  font:400 clamp(36px,3vw,46px)/1.13 Inter,ui-sans-serif,system-ui,sans-serif;
   letter-spacing:-.042em; text-align:center; text-wrap:balance;
 }
 #login-transition-root .mba-auth-transition-content { gap:13px; }
@@ -370,4 +370,100 @@ body[data-react-login="true"] .login-screen {
 @media(prefers-reduced-motion:reduce) {
   #login-view .react-login-access,#login-view .react-login-visual {animation:none!important;}
   #login-transition-root .mba-auth-loading-dots span {animation:none!important;opacity:1;}
+}
+
+
+/* LANDING_INSTITUTIONAL_20261203
+ * Portal de acesso: fundo contínuo, tipografia Inter e mídia institucional.
+ * Sem menus decorativos ou cartões sobre o vídeo. Autenticação inalterada.
+ */
+body[data-react-login="true"] .login-screen { background:#f8f6f2; }
+#login-view .react-login-view.mb-landing {
+  display:block;min-height:100dvh;padding:clamp(10px,1.4vw,20px);
+  background:#f8f6f2;color:#1f1d1b;
+}
+#login-view .mb-landing-frame {
+  min-height:calc(100dvh - 2 * clamp(10px,1.4vw,20px));
+  display:grid;grid-template-rows:auto minmax(0,1fr);
+  background:transparent;border:0;border-radius:0;
+  box-shadow:none;
+  overflow:hidden;
+}
+#login-view .mb-landing .react-login-header {
+  height:76px;background:transparent;display:grid;
+  grid-template-columns:1fr;align-items:center;gap:16px;
+  padding:0 clamp(22px,3.4vw,52px);
+}
+#login-view .mb-landing .react-login-brand img { height:30px;width:42px;filter:none; }
+#login-view .mb-landing .react-login-brand>span {
+  font:600 16px/1.2 Inter,ui-sans-serif,system-ui,sans-serif;letter-spacing:-.02em;
+}
+#login-view .mb-landing-badge {
+  justify-self:end;display:inline-flex;align-items:center;gap:7px;
+  color:#6b655f;font-size:12px;font-weight:500;
+}
+#login-view .mb-landing-badge::before {
+  content:"";width:6px;height:6px;border-radius:50%;background:#a9684a;
+}
+#login-view .mb-landing .react-login-main {
+  max-width:none;grid-template-columns:minmax(0,min(43vw,594px)) minmax(0,1fr);
+  column-gap:clamp(32px,5vw,84px);align-items:center;
+  padding:clamp(16px,3vh,36px) clamp(22px,3.4vw,52px) clamp(32px,6vh,76px);
+  padding-inline-start:max(clamp(22px,3.4vw,52px),calc((100% - 1360px)/2 + 78px));
+}
+#login-view .mb-landing .react-login-access {
+  width:fit-content;min-width:0;max-width:100%;justify-self:start;
+  min-height:clamp(330px,59vh,540px);padding:24px 0 0;
+}
+#login-view .mb-landing-eyebrow {
+  display:inline-flex;align-items:center;gap:8px;margin-bottom:18px;
+  font-size:12px;font-weight:600;color:#6b655f;
+}
+#login-view .mb-landing-eyebrow i { width:6px;height:6px;border-radius:50%;background:#b97a58; }
+#login-view .mb-landing .react-login-access h1 {
+  width:auto;max-width:none;margin:0 0 38px;text-align:left;color:#1f1d1b;
+  font:650 clamp(34px,3.2vw,52px)/1.02 Inter,ui-sans-serif,system-ui,sans-serif;
+  letter-spacing:-.045em;text-wrap:normal;
+}
+#login-view .mb-landing-highlight {
+  display:block;font:inherit;letter-spacing:inherit;color:#a9684a;
+}
+#login-view .mb-landing .react-login-subtitle {
+  margin:0 0 26px;max-width:440px;color:#6b655f;font-size:14px;line-height:1.6;
+}
+#login-view .mb-landing .react-login-form {
+  width:100%;min-width:0;max-width:none;padding:20px;gap:14px;border-radius:14px;
+  box-shadow:0 8px 24px -18px rgba(45,37,28,.18);
+}
+#login-view .mb-landing .react-login-corporate {
+  height:46px;border-radius:9px;background:#f3ebe4;border-color:#c8ab96;color:#382b23;font-weight:600;
+}
+#login-view .mb-landing .react-login-corporate:hover:not(:disabled) {
+  background:#ece0d6;border-color:#b97a58;
+}
+#login-view .mb-landing .react-login-primary {
+  border-radius:9px;background:#fff;border-color:#d4b7a5;color:#94593f;font-weight:500;
+}
+#login-view .mb-landing .react-login-primary:hover:not(:disabled) {
+  background:#f8f1eb;border-color:#b97a58;
+}
+#login-view .mb-landing .react-login-visual {
+  aspect-ratio:auto;height:clamp(330px,59vh,540px);border-radius:18px;
+  min-width:0;width:100%;
+  border:1px solid #ddd6cc;overflow:hidden;background:#e8e3db;
+}
+#login-view .mb-landing .react-login-visual video { border-radius:inherit; }
+#login-view .mb-landing .react-login-visual:after { content:none; }
+@media(max-width:880px) {
+  #login-view .react-login-view.mb-landing { padding:0; }
+  #login-view .mb-landing-frame { min-height:100dvh;border-radius:0;border:0; }
+  #login-view .mb-landing .react-login-header { height:64px;padding-inline:20px; }
+  #login-view .mb-landing .react-login-main { grid-template-columns:1fr;padding:28px 20px 40px; }
+  #login-view .mb-landing .react-login-access { width:fit-content;max-width:100%;min-height:0;padding:0;justify-self:center; }
+  #login-view .mb-landing .react-login-visual { display:none; }
+}
+@media(max-width:480px) {
+  #login-view .mb-landing .react-login-access h1 { font-size:34px; }
+  #login-view .mb-landing .react-login-brand>span { font-size:14px; }
+  #login-view .mb-landing-badge { display:none; }
 }

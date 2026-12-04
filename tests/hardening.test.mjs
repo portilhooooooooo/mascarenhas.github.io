@@ -69,7 +69,7 @@ assert.match(login, /id="login-display-email"/, 'corporate login must preserve t
 assert.match(login, /onSubmit=\{submitEmail\}[\s\S]*?>Continuar<\/button>/, 'corporate login must preserve the Continuar action using Microsoft SSO');
 assert.match(login, /Continuar com a Microsoft/, 'login must preserve the Microsoft sign-in option');
 assert.doesNotMatch(login, /Entrar com Google|Continuar via Google/, 'no Google sign-in is allowed');
-assert.match(login, /favicon-white\.svg\?v=20261013-original-mark/, 'login must use the original Mascarenhas symbol in white');
+assert.match(login, /favicon-copper\.svg\?v=20261116-cobre/, 'login must use the original Mascarenhas symbol in copper');
 assert.doesNotMatch(login, /id="microsoft-login"/, 'React buttons must not expose a legacy DOM control point');
 assert.doesNotMatch(login, /\.click\(\)/, 'React login must not delegate to a detached legacy button');
 

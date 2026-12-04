@@ -202,6 +202,7 @@ html[data-mba-theme="lua"] .app-shell > .main-area > .topbar {
   border-bottom-color:#353b40 !important;
 }
 
+
 /* Backoffice original navigation icons: approved soft-depth palette.
    The sidebar stays dark in both application themes; only the icon state changes. */
 .app-shell .sidebar .bo-nav-icon {
@@ -386,6 +387,115 @@ html[data-mba-theme="lua"] .app-shell {
   }
   #tarefas[data-react-tasks='true'] .tcal .tcal-item.selected,
   #tarefas[data-react-tasks='true'] .task-station .tasks-process-item.selected {
+    border-color: Highlight !important;
+  }
+}
+
+/* Soft-depth cards — opaque native surfaces, no layout or typography changes.
+   Results > weekly tasks > selected task; keep forms, tables and focus rings untouched. */
+.app-shell {
+  --bo-card-results: inset 0 1px 0 rgb(255 255 255 / 75%), 0 2px 5px rgb(40 34 29 / 6%), 0 5px 14px rgb(40 34 29 / 3%);
+  --bo-card-task: inset 0 1px 0 rgb(255 255 255 / 50%), 0 1px 3px rgb(40 34 29 / 5%);
+  --bo-card-task-selected: inset 0 1px 0 rgb(255 255 255 / 55%), 0 3px 8px rgb(66 37 23 / 12%);
+  --bo-card-satin: inset 0 1px 0 rgb(255 255 255 / 80%), 0 2px 5px rgb(40 34 29 / 6%);
+  --bo-card-execution: inset 0 1px 0 rgb(255 255 255 / 65%), 0 4px 16px rgb(40 34 29 / 8%);
+}
+html[data-mba-theme="lua"] .app-shell {
+  --bo-card-results: inset 0 1px 0 rgb(255 255 255 / 7%), 0 2px 5px rgb(0 0 0 / 18%), 0 5px 14px rgb(0 0 0 / 9%);
+  --bo-card-task: inset 0 1px 0 rgb(255 255 255 / 5%), 0 1px 3px rgb(0 0 0 / 15%);
+  --bo-card-task-selected: inset 0 1px 0 rgb(255 255 255 / 9%), 0 3px 8px rgb(0 0 0 / 25%);
+  --bo-card-satin: inset 0 1px 0 rgb(255 255 255 / 8%), 0 2px 5px rgb(0 0 0 / 18%);
+  --bo-card-execution: inset 0 1px 0 rgb(255 255 255 / 6%), 0 4px 16px rgb(0 0 0 / 24%);
+}
+.app-shell :is(.overview-kpis .mba-metric-card, .overview-panel, .closing-kpi,
+  .closing-aging-card, .defense-results-card, .payments-results-kpi,
+  .task-results-stat, .base-geral-card.mba-metric-card):not(:focus-visible):not(:hover) {
+  box-shadow: var(--bo-card-results) !important;
+}
+#tarefas[data-react-tasks='true'] .tcal .tcal-kanban-items > .tcal-item:not(.selected):not(:focus-visible),
+#tarefas[data-react-tasks='true'] .task-station .tasks-process-item:not(.selected):not(:focus-visible) {
+  box-shadow: var(--bo-card-task) !important;
+}
+#tarefas[data-react-tasks='true'] .tcal .tcal-item.selected:not(:focus-visible),
+#tarefas[data-react-tasks='true'] .task-station .tasks-process-item.selected:not(:focus-visible) {
+  box-shadow: var(--bo-card-task-selected) !important;
+}
+.app-shell .automation-workspace .automation-home-card {
+  box-shadow: var(--bo-card-satin) !important;
+}
+.app-shell .automation-job-panel[aria-label="Detalhes da execução"],
+#tarefas[data-react-tasks='true'] .task-station .tasks-execution-panel > .execution-card {
+  box-shadow: var(--bo-card-execution) !important;
+}
+@media (forced-colors: active) {
+  .app-shell {
+    --bo-card-results: none;
+    --bo-card-task: none;
+    --bo-card-task-selected: none;
+    --bo-card-satin: none;
+    --bo-card-execution: none;
+  }
+}
+
+/* Weekly / Monthly — matte calendar surfaces (Sol and Lua). */
+#tarefas[data-react-tasks='true'] .tcal:is(.tcal-weekly,.tcal-monthly) {
+  --bo-calendar-shadow: 0 1px 2px rgb(36 40 38 / 7%);
+  --bo-calendar-overdue-bg: #f8e7e7;
+}
+html[data-mba-theme="lua"] #tarefas[data-react-tasks='true'] .tcal:is(.tcal-weekly,.tcal-monthly) {
+  --bo-calendar-shadow: 0 1px 2px rgb(0 0 0 / 20%);
+  --bo-calendar-overdue-bg: #462e2e;
+}
+#tarefas[data-react-tasks='true'] .tcal:is(.tcal-weekly,.tcal-monthly) :is(
+  .tcal-modes, .tcal-kanban-column, .tcal-kanban-heading, .tcal-grid,
+  .tcal-weekday, .tcal-day, .tcal-lane, .tcal-item, .tcal-overdue-flag,
+  .tcal-nav button, .tcal-modes button) {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  background-image: none !important;
+}
+#tarefas[data-react-tasks='true'] .tcal-weekly .tcal-kanban-column {
+  background-color: var(--mba-subtle) !important;
+  border-color: var(--mba-border) !important;
+  box-shadow: none !important;
+}
+#tarefas[data-react-tasks='true'] .tcal-weekly .tcal-kanban-column.today {
+  border-color: var(--mba-accent, var(--mba-blue)) !important;
+}
+#tarefas[data-react-tasks='true'] .tcal-weekly .tcal-kanban-items > .tcal-item:not(.selected) {
+  background-color: var(--mba-surface) !important;
+  border-color: var(--mba-border) !important;
+  box-shadow: var(--bo-calendar-shadow) !important;
+}
+#tarefas[data-react-tasks='true'] .tcal-weekly .tcal-kanban-items > .tcal-item:not(.selected):hover {
+  border-color: var(--mba-border-strong, var(--mba-border)) !important;
+}
+#tarefas[data-react-tasks='true'] .tcal-monthly .tcal-day {
+  background-color: var(--mba-surface) !important;
+}
+#tarefas[data-react-tasks='true'] .tcal-monthly .tcal-day.outside,
+#tarefas[data-react-tasks='true'] .tcal-monthly .tcal-item.compact:not(.selected) {
+  background-color: var(--mba-subtle) !important;
+}
+#tarefas[data-react-tasks='true'] .tcal-monthly .tcal-item.compact:not(.selected):hover {
+  background-color: var(--mba-accent-soft, var(--mba-blue-soft)) !important;
+}
+#tarefas[data-react-tasks='true'] .tcal:is(.tcal-weekly,.tcal-monthly) .tcal-item.selected {
+  background-color: var(--mba-accent-soft, var(--mba-blue-soft)) !important;
+  box-shadow: none !important;
+}
+#tarefas[data-react-tasks='true'] .tcal:is(.tcal-weekly,.tcal-monthly) :is(
+  .tcal-item-main > small, .tcal-kanban-count, .tcal-day-head > em, .tcal-modes button) {
+  text-shadow: none !important;
+}
+#tarefas[data-react-tasks='true'] .tcal:is(.tcal-weekly,.tcal-monthly) .tcal-overdue-flag {
+  background-color: var(--bo-calendar-overdue-bg) !important;
+}
+@media (forced-colors: active) {
+  #tarefas[data-react-tasks='true'] .tcal:is(.tcal-weekly,.tcal-monthly) {
+    --bo-calendar-shadow: none;
+  }
+  #tarefas[data-react-tasks='true'] .tcal:is(.tcal-weekly,.tcal-monthly) .tcal-item.selected {
     border-color: Highlight !important;
   }
 }

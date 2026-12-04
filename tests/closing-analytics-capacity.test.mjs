@@ -38,7 +38,7 @@ const api=readFileSync(new URL('../data-api.js',import.meta.url),'utf8');
 assert.match(api,/error\.retryAfter = response\.headers\.get\('Retry-After'\)/);
 assert.match(page,/run\('aging',loadMonthlyAging,setAgingMensal\)/);
 assert.match(page,/blockKeys\.aging===filterKey\?agingMensal:null/);
-assert.match(page,/closing-goal-kpi-title">Meta mensal \(5%\)<\/span>/);
+assert.match(page,/<span>Meta mensal<\/span>/);
 assert.doesNotMatch(page,/Pontuação Aging/);
 assert.match(page,/runtimeQueries\.cancelQueries/);
 console.log('Analytical lane: 429 recovered, Retry-After forwarded, ACL nonretryable, abort safe, concurrency bounded, Meta preserved.');

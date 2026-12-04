@@ -14,7 +14,37 @@
   --mba-ui-label-size: 12px;
   --mba-ui-value-size: 26px;
   --mba-ui-focus: #bf572e;
+  /* Régua compartilhada: 4 colunas; cards de 100px; painéis grandes com altura única. */
+  --mba-ui-columns: 4;
+  --mba-ui-panel-height: 380px;
+  --mba-ui-compact-height: 72px;
+  /* Paleta de dados da identidade: rampa de cobre + grafite + areia. */
+  --mba-data-1: #94593f;
+  --mba-data-2: #b87555;
+  --mba-data-3: #d6a587;
+  --mba-data-4: #e9d8cb;
+  --mba-data-5: #5e5853;
+  --mba-data-track: #efeae5;
 }
+html[data-mba-theme="lua"] {
+  --mba-data-1: #e0ae90;
+  --mba-data-2: #c78f70;
+  --mba-data-3: #9a6a52;
+  --mba-data-4: #5a4840;
+  --mba-data-5: #a9a5a8;
+  --mba-data-track: #3a3a3e;
+}
+/* Régua: todo módulo de Resultados se alinha às mesmas 4 colunas. */
+.mba-ruler{display:grid;grid-template-columns:repeat(var(--mba-ui-columns),minmax(0,1fr));gap:var(--mba-ui-gap);align-items:stretch}
+.mba-span-2{grid-column:span 2}
+.mba-span-3{grid-column:span 3}
+.mba-span-4{grid-column:1/-1}
+.mba-panel{display:flex;flex-direction:column;min-width:0;height:var(--mba-ui-panel-height);overflow:hidden;
+  padding:var(--mba-ui-panel-padding);border:1px solid var(--mba-border);border-radius:var(--mba-ui-card-radius);
+  background:var(--mba-surface);box-shadow:var(--bo-card-results,none)}
+.mba-panel-body{flex:1;min-height:0;overflow:auto}
+@media(max-width:1080px){.mba-ruler{grid-template-columns:repeat(2,minmax(0,1fr))}.mba-span-3,.mba-span-2{grid-column:1/-1}}
+@media(max-width:640px){.mba-ruler{grid-template-columns:1fr}.mba-panel{height:auto;max-height:none}}
 .mba-visually-hidden:not(:focus):not(:active) {
   position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden;
   clip:rect(0,0,0,0); white-space:nowrap; border:0;
