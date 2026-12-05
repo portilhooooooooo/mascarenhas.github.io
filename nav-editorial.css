@@ -409,8 +409,24 @@ html[data-mba-theme="lua"] .app-shell {
 }
 .app-shell :is(.overview-kpis .mba-metric-card, .overview-panel, .closing-kpi,
   .closing-aging-card, .defense-results-card, .payments-results-kpi,
-  .task-results-stat, .base-geral-card.mba-metric-card):not(:focus-visible):not(:hover) {
+  .task-results-stat, .task-results-card, .base-geral-card.mba-metric-card):not(:focus-visible):not(:hover) {
   box-shadow: var(--bo-card-results) !important;
+}
+/* Analytics de tarefas — soft-depth nos rótulos, contagens e superfícies internas. */
+#tarefas[data-react-tasks='true'] :is(.task-results-card > header h2, .task-results-heading h1, .task-results-profile-kpis small) {
+  text-shadow: var(--bo-workspace-depth);
+}
+#tarefas[data-react-tasks='true'] :is(.task-results-stat-static > strong, .task-results-profile-kpis strong, .task-results-share-legend strong) {
+  text-shadow: var(--bo-workspace-count-depth);
+}
+#tarefas[data-react-tasks='true'] :is(.task-results-insight, .task-results-profile-kpis > div) {
+  box-shadow: var(--bo-card-task) !important;
+}
+#tarefas[data-react-tasks='true'] :is(.task-results-bar-track > span, .task-results-share-seg) {
+  background-image: var(--bo-workspace-satin);
+}
+#tarefas[data-react-tasks='true'] .task-results-dialog {
+  box-shadow: var(--bo-card-execution), 0 20px 65px rgb(5 21 42 / 25%) !important;
 }
 #tarefas[data-react-tasks='true'] .tcal .tcal-kanban-items > .tcal-item:not(.selected):not(:focus-visible),
 #tarefas[data-react-tasks='true'] .task-station .tasks-process-item:not(.selected):not(:focus-visible) {

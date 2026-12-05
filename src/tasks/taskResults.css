@@ -106,3 +106,47 @@
 @media(max-width:640px){.task-results-filters{grid-template-columns:1fr}.task-results-dialog-backdrop{padding:8px}.task-results-dialog{padding:12px}}
 
 .runtime-query-status:empty{display:none}
+
+/* Analytics de gestão de pessoas — KPIs, pontos de atenção, distribuição e perfil. */
+.task-results-stats{grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}
+.task-results-stat-static{min-height:102px;padding:15px 16px;border-radius:9px}
+.task-results-stat-static strong{font-size:25px;line-height:1.1;letter-spacing:-.045em}
+.task-results-caption{color:var(--mba-text-2,#64748b);font-size:11px;line-height:1.5;margin:0}
+.task-results-card header{flex-wrap:wrap;align-items:baseline}
+.task-results-grid{gap:12px}
+.task-results-bar-row strong small{font-weight:500;color:var(--mba-text-2,#64748b)}
+.task-results-insights ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:8px}
+.task-results-insight{display:flex;align-items:flex-start;gap:10px;padding:11px 12px;border:1px solid var(--mba-border,#e3eaf2);border-radius:8px;background:var(--mba-surface-alt,#f8fafc)}
+.task-results-insight>div{min-width:0;flex:1;display:grid;gap:3px}
+.task-results-insight strong{font-size:12px;font-weight:620}
+.task-results-insight span:not(.task-results-insight-dot){font-size:11px;line-height:1.5;color:var(--mba-text-2,#64748b)}
+.task-results-insight-dot{flex:none;width:8px;height:8px;margin-top:4px;border-radius:999px;background:var(--mba-text-2,#94a3b8)}
+.task-results-insight.warn .task-results-insight-dot{background:#c2410c}
+.task-results-insight.info .task-results-insight-dot{background:var(--mba-blue,#243f7b)}
+.task-results-insight.good .task-results-insight-dot{background:#15803d}
+.task-results-link{flex:none;border:0;background:transparent;padding:2px 0;color:var(--mba-accent,var(--mba-blue,#243f7b));font:600 11px Inter,sans-serif;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
+.task-results-link:focus-visible{outline:2px solid var(--mba-accent,#d95a2a);outline-offset:2px;border-radius:3px}
+.task-results-share{display:grid;gap:12px}
+.task-results-share-track{display:flex;height:12px;border-radius:999px;overflow:hidden;background:var(--mba-surface-alt,#ecf0f6);gap:2px}
+.task-results-share-seg{min-width:3px}
+.task-results-share-legend{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:7px 14px}
+.task-results-share-legend li{display:flex;align-items:center;gap:8px;font-size:11.5px;min-width:0}
+.task-results-share-legend li>span:nth-child(2){flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.task-results-share-legend strong{font-variant-numeric:tabular-nums;font-weight:600}
+.task-results-share-key{flex:none;width:9px;height:9px;border-radius:3px}
+.s0{background:#a45532}.s1{background:#243f7b}.s2{background:#6b8f71}.s3{background:#c88c69}.s4{background:#5b6b8c}.s5{background:#9aa5a0}
+html[data-mba-theme="lua"] .s0{background:#e58b58}html[data-mba-theme="lua"] .s1{background:#7d9bd6}
+.task-results-people{min-width:820px}
+.task-results-people th:last-child,.task-results-people td:last-child{text-align:right}
+.task-results-people td small{display:block}
+.task-results-delta{font-weight:650;font-variant-numeric:tabular-nums}
+.task-results-delta.up{color:#15803d}.task-results-delta.down{color:#b45309}.task-results-delta.neutral{color:var(--mba-text-2,#64748b)}
+html[data-mba-theme="lua"] .task-results-delta.up{color:#6fcf8f}html[data-mba-theme="lua"] .task-results-delta.down{color:#f0b45c}
+.task-results-profile-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.task-results-profile-kpis>div{display:grid;gap:4px;padding:12px;border:1px solid var(--mba-border,#e3eaf2);border-radius:8px;background:var(--mba-surface-alt,#f8fafc)}
+.task-results-profile-kpis small{font-size:10.5px;color:var(--mba-text-2,#64748b)}
+.task-results-profile-kpis strong{font-size:18px;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+@media(max-width:1080px){.task-results-grid{grid-template-columns:1fr}}
+@media(max-width:640px){.task-results-profile-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.task-results-insights ul{grid-template-columns:1fr}}
+.task-results-people td[colspan]{text-align:left!important}
