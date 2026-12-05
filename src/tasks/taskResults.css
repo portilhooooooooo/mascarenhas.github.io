@@ -150,3 +150,4 @@ html[data-mba-theme="lua"] .task-results-delta.up{color:#6fcf8f}html[data-mba-th
 @media(max-width:1080px){.task-results-grid{grid-template-columns:1fr}}
 @media(max-width:640px){.task-results-profile-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.task-results-insights ul{grid-template-columns:1fr}}
 .task-results-people td[colspan]{text-align:left!important}
+.task-results-stat-static .task-results-stat-top{font-size:11px;font-weight:500}.task-results-stat-static{gap:7px;align-content:start}

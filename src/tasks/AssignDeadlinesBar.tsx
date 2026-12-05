@@ -72,8 +72,8 @@ export function AssignDeadlinesBar({ api, picked, onClear, onExit, onAssigned }:
 
   return <div className="task-assign-bar" role="region" aria-label="Atribuir prazos selecionados">
     <div className="task-assign-bar-count">
-      <strong>{picked.length}</strong>
-      <span>{picked.length === 1 ? 'prazo selecionado' : 'prazos selecionados'}{types.length ? ' · ' + types.map(taskTypeLabel).join(', ') : ''}</span>
+      <div className="task-assign-bar-total"><strong>{picked.length}</strong><span>{picked.length === 1 ? 'prazo selecionado' : 'prazos selecionados'}{types.length ? ' · ' + types.map(taskTypeLabel).join(', ') : ''}</span></div>
+      {error ? <small className="task-assign-bar-error" role="alert">{error}</small> : null}
     </div>
     <label className="task-assign-bar-field">
       <span>Responsável</span>
@@ -82,7 +82,6 @@ export function AssignDeadlinesBar({ api, picked, onClear, onExit, onAssigned }:
         {options.map(person => <option key={person.id} value={String(person.id)}>{person.name || person.email || person.id}</option>)}
       </select>
     </label>
-    {error ? <small className="task-assign-bar-error" role="alert">{error}</small> : null}
     <div className="task-assign-bar-actions">
       <button type="button" className="secondary-button" disabled={busy || !picked.length} onClick={onClear}>Limpar</button>
       <button type="button" className="primary-button" disabled={busy || !target || !picked.length} onClick={() => void submit()}>{busy ? 'Atribuindo…' : 'Atribuir'}</button>
