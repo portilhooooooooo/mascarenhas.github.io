@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { runtimeQueries, runtimeScope, readSummary, saveSummary } from './runtimeQueries';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ArrowDownUp, CheckCircle2, Clock3, Download, ListTodo, X } from 'lucide-react';
+import { ArrowDownUp, CheckCircle2, Clock3, Download, Gauge, ListTodo, Users, X } from 'lucide-react';
 import type { ApiRequest } from './renderers';
 import { taskTypeLabel } from './model';
 import { createDemoTaskResults, isDemoTaskResultsHost } from './demoTaskResults';
@@ -67,6 +67,30 @@ const time = (seconds: number | null | undefined) => {
   const minutes = Math.round(seconds / 60);
   return Math.floor(minutes / 60) + 'h ' + String(minutes % 60).padStart(2, '0') + 'min';
 };
+
+const decimal = (value: number | null | undefined) => value == null || !Number.isFinite(value) ? '—' : value.toLocaleString('pt-BR', { maximumFractionDigits: 1 });
+const signedPercent = (index: number | null | undefined) => {
+  if (index == null || !Number.isFinite(index)) return '—';
+  const delta = Math.round((index - 1) * 100);
+  return (delta > 0 ? '+' : delta < 0 ? '−' : '') + Math.abs(delta) + '%';
+};
+const deltaTone = (index: number | null | undefined) => index == null ? 'neutral' : index >= 1.15 ? 'up' : index <= .7 ? 'down' : 'neutral';
+const median = (values: number[]) => {
+  const list = values.filter(Number.isFinite).sort((a, b) => a - b);
+  if (!list.length) return null;
+  const middle = Math.floor(list.length / 2);
+  return list.length % 2 ? list[middle] : (list[middle - 1] + list[middle]) / 2;
+};
+// Dias úteis (seg–sex) do intervalo, inclusive; feriados não são descontados.
+const workdaysBetween = (start: string, end: string) => {
+  const from = new Date(start + 'T12:00:00');
+  const to = new Date(end + 'T12:00:00');
+  if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime()) || from > to) return 1;
+  let count = 0;
+  for (const day = new Date(from); day <= to; day.setDate(day.getDate() + 1)) if (day.getDay() % 6 !== 0) count += 1;
+  return Math.max(1, count);
+};
+type Insight = { key: string; tone: 'warn' | 'info' | 'good'; title: string; detail: string; personId?: string };
 
 // Durante a transição, a API em execução pode não reconhecer os filtros novos.
 // Repetir sem eles apenas quando o backend rejeita parâmetros é compatível
@@ -192,6 +216,71 @@ export function TaskResults({ api, visible, canViewOthers, userId, userName }: {
     return [...totals].sort((a, b) => b[1] - a[1]);
   }, [people]);
   const maxType = Math.max(1, ...byType.map(([, count]) => count));
+  const [focusPerson,setFocusPerson] = useState<string|null>(null);
+  const typeTiming = useMemo(() => {
+    const sums = new Map<string, { seconds: number; samples: number }>();
+    people.forEach(person => Object.entries(person.timing_by_type || {}).forEach(([type, timing]) => {
+      if (timing?.mean_seconds == null || !timing.samples) return;
+      const current = sums.get(type) || { seconds: 0, samples: 0 };
+      current.seconds += timing.mean_seconds * timing.samples; current.samples += timing.samples;
+      sums.set(type, current);
+    }));
+    return new Map([...sums].map(([type, value]) => [type, value.samples ? value.seconds / value.samples : null] as const));
+  }, [people]);
+  const team = useMemo(() => {
+    const workdays = workdaysBetween(filters.inicio, filters.fim);
+    const completed = people.reduce((sum, person) => sum + person.completed, 0);
+    const ranked = [...people].sort((a, b) => b.completed - a.completed);
+    return {
+      workdays,
+      perDay: completed / workdays,
+      perPerson: people.length ? completed / people.length : null,
+      medianCompleted: median(people.map(person => person.completed)),
+      medianTime: median(people.map(person => person.mean_analysis_seconds ?? NaN)),
+      topShare: ranked.length > 2 && completed ? (ranked[0].completed + ranked[1].completed) / completed : null,
+    };
+  }, [people, filters.inicio, filters.fim]);
+  const profile = (person: Person) => {
+    const top = Object.entries(person.by_type || {}).sort((a, b) => b[1] - a[1])[0];
+    return {
+      perDay: person.completed / team.workdays,
+      outputIndex: team.medianCompleted ? person.completed / team.medianCompleted : null,
+      timeIndex: team.medianTime && person.mean_analysis_seconds != null ? person.mean_analysis_seconds / team.medianTime : null,
+      coverage: person.completed ? Math.min(1, person.analysis_samples / person.completed) : 0,
+      topType: top?.[0] || null,
+    };
+  };
+  const insights = useMemo(() => {
+    if (!canViewOthers || people.length < 2) return [] as Insight[];
+    const list: Insight[] = [];
+    for (const person of people) {
+      const row = profile(person);
+      if (row.outputIndex != null && row.outputIndex <= .6) list.push({ key: 'low-' + person.id, tone: 'warn', personId: person.id,
+        title: person.name + ': entrega abaixo da equipe', detail: formatInt(person.completed) + ' concluídos, ' + signedPercent(row.outputIndex) + ' em relação à mediana.' });
+      if (row.timeIndex != null && row.timeIndex >= 1.5 && person.analysis_samples >= 3) list.push({ key: 'slow-' + person.id, tone: 'warn', personId: person.id,
+        title: person.name + ': tempo de análise elevado', detail: time(person.mean_analysis_seconds) + ' por análise, ' + signedPercent(row.timeIndex) + ' vs. mediana. Pode indicar processos complexos ou necessidade de apoio.' });
+      if (row.outputIndex != null && row.outputIndex >= 1.5) list.push({ key: 'high-' + person.id, tone: 'good', personId: person.id,
+        title: person.name + ': destaque de volume', detail: signedPercent(row.outputIndex) + ' vs. mediana. Verifique se a carga está sustentável.' });
+      if (person.completed >= 5 && row.coverage < .5) list.push({ key: 'cov-' + person.id, tone: 'info', personId: person.id,
+        title: person.name + ': medição de tempo parcial', detail: percent(row.coverage, 1) + ' das análises têm tempo registrado; o tempo médio pode não ser representativo.' });
+    }
+    if (team.topShare != null && team.topShare >= .6) list.push({ key: 'concentration', tone: 'info',
+      title: 'Entrega concentrada', detail: 'Duas pessoas respondem por ' + percent(team.topShare, 1) + ' do volume. Avalie redistribuir prazos.' });
+    const rank = { warn: 0, info: 1, good: 2 };
+    return list.sort((a, b) => rank[a.tone] - rank[b.tone]).slice(0, 8);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [people, team, canViewOthers]);
+  const focused = useMemo(() => {
+    const person = focusPerson ? people.find(row => row.id === focusPerson) : null;
+    return person ? { person, row: profile(person) } : null;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusPerson, people, team]);
+  useEffect(() => {
+    if (!focusPerson) return;
+    const close = (event: KeyboardEvent) => { if (event.key === 'Escape') setFocusPerson(null); };
+    window.addEventListener('keydown', close);
+    return () => window.removeEventListener('keydown', close);
+  }, [focusPerson]);
   const snapshotKey=JSON.stringify([scope,effectiveFilters]);
   const snapshot=useMemo(()=>readSummary(snapshotKey),[snapshotKey]);
   const total = shown?.summary.completed || 0;
@@ -276,18 +365,50 @@ export function TaskResults({ api, visible, canViewOthers, userId, userName }: {
       {stat('Pendentes', typeof pendingCount === 'number' ? formatInt(pendingCount) : '—', ListTodo,()=>openCard('pending'))}
       {stat('Concluídos', cardSummary ? formatInt(cardSummary.completed) : '—', CheckCircle2,()=>openCard('analyses'))}
       {stat('Tempo médio', shown ? time(meanSeconds) : '—', Clock3,()=>openCard('time'))}
+      <div className="task-results-stat mba-metric-card task-results-stat-static">
+        <span className="task-results-stat-top"><span>Ritmo por dia útil</span><Gauge size={16} strokeWidth={1.7}/></span>
+        <strong>{shown ? decimal(team.perDay) : '—'}</strong>
+        <small>{shown ? formatInt(team.workdays) + (team.workdays === 1 ? ' dia útil' : ' dias úteis') : ''}</small>
+      </div>
+      {canViewOthers ? <div className="task-results-stat mba-metric-card task-results-stat-static">
+        <span className="task-results-stat-top"><span>Média por colaborador</span><Users size={16} strokeWidth={1.7}/></span>
+        <strong>{shown && people.length ? decimal(team.perPerson) : '—'}</strong>
+        <small>{shown ? formatInt(people.length) + (people.length === 1 ? ' pessoa com entregas' : ' pessoas com entregas') : ''}</small>
+      </div> : null}
     </div>
-    <article className="task-results-card">
-      <header><h2>Tarefas concluídas</h2></header>
-      {byType.length ? <div className="task-results-bars">
-        {byType.map(([type,count])=><div className="task-results-bar-row" key={type}>
-          <div><span>{taskTypeLabel(type)}</span><strong>{formatInt(count)}</strong></div>
-          <div className="task-results-bar-track"><span style={{width:count/maxType*100+'%'}}/></div>
-        </div>)}
-      </div> : <p className="task-results-empty">
-        {shown ? 'Nenhuma conclusão no período.' : 'Aguardando dados.'}
-      </p>}
-    </article>
+    {canViewOthers && shown && people.length > 1 ? <article className="task-results-card task-results-insights" aria-label="Pontos de atenção">
+      <header><h2>Pontos de atenção</h2><span className="task-results-caption">Comparação com a mediana da equipe no período</span></header>
+      {insights.length ? <ul>{insights.map(item => <li key={item.key} className={'task-results-insight ' + item.tone}>
+        <span className="task-results-insight-dot" aria-hidden="true"/>
+        <div><strong>{item.title}</strong><span>{item.detail}</span></div>
+        {item.personId ? <button type="button" className="task-results-link" onClick={() => setFocusPerson(item.personId!)}>Ver perfil</button> : null}
+      </li>)}</ul> : <p className="task-results-empty">Distribuição equilibrada: nenhum desvio relevante no período.</p>}
+    </article> : null}
+    <div className="task-results-grid">
+      <article className="task-results-card">
+        <header><h2>Tarefas concluídas</h2><span className="task-results-caption">Volume e tempo médio por tipo</span></header>
+        {byType.length ? <div className="task-results-bars">
+          {byType.map(([type,count])=><div className="task-results-bar-row" key={type}>
+            <div><span>{taskTypeLabel(type)}</span><strong>{formatInt(count)} <small>· {percent(count,total)}{typeTiming.get(type) != null ? ' · ' + time(typeTiming.get(type)) : ''}</small></strong></div>
+            <div className="task-results-bar-track"><span style={{width:count/maxType*100+'%'}}/></div>
+          </div>)}
+        </div> : <p className="task-results-empty">
+          {shown ? 'Nenhuma conclusão no período.' : 'Aguardando dados.'}
+        </p>}
+      </article>
+      <article className="task-results-card">
+        <header><h2>Distribuição da entrega</h2><span className="task-results-caption">Participação de cada pessoa no total</span></header>
+        {sorted.length ? <div className="task-results-share">
+          <div className="task-results-share-track" role="img" aria-label={'Participação: ' + sorted.map(person => person.name + ' ' + percent(person.completed,total)).join(', ')}>
+            {sorted.map((person,index) => <span key={person.id} style={{flexGrow:person.completed}} className={'task-results-share-seg s' + (index % 6)} title={person.name + ' · ' + percent(person.completed,total)}/>)}
+          </div>
+          <ul className="task-results-share-legend">{sorted.slice(0,8).map((person,index) => <li key={person.id}>
+            <span className={'task-results-share-key s' + (index % 6)} aria-hidden="true"/><span>{person.name}</span><strong>{percent(person.completed,total)}</strong>
+          </li>)}</ul>
+          {team.topShare != null ? <p className="task-results-caption">Concentração: as {Math.min(2,sorted.length)} maiores entregas somam {percent(team.topShare,1)} do volume.</p> : null}
+        </div> : <p className="task-results-empty">{shown ? 'Sem conclusões no período.' : 'Aguardando dados.'}</p>}
+      </article>
+    </div>
     <article className="task-results-card">
       <header className="task-results-table-heading">
         <h2>Produtividade por colaborador</h2>
@@ -301,18 +422,48 @@ export function TaskResults({ api, visible, canViewOthers, userId, userName }: {
           </select>
         </div>}
       </header>
-      <div className="task-results-table-scroll"><table className="task-results-table">
-        <thead><tr><th>Colaborador</th><th>Concluídos</th><th>Tempo médio</th></tr></thead>
-        <tbody>{sorted.map(person=><tr key={person.id}>
+      <div className="task-results-table-scroll"><table className="task-results-table task-results-people">
+        <thead><tr><th>Colaborador</th><th>Concluídos</th><th>Por dia útil</th>{canViewOthers ? <th>vs. mediana</th> : null}<th>Tempo médio</th><th>Medição</th><th>Principal tipo</th><th><span className="sr-only">Ações</span></th></tr></thead>
+        <tbody>{sorted.map(person=>{ const row = profile(person); return <tr key={person.id}>
           <td><strong>{person.name}</strong></td>
           <td>{formatInt(person.completed)}</td>
-          <td>{time(person.mean_analysis_seconds)}</td>
-        </tr>)}
-        {!sorted.length && <tr><td colSpan={3}>
+          <td>{decimal(row.perDay)}</td>
+          {canViewOthers ? <td><span className={'task-results-delta ' + deltaTone(row.outputIndex)}>{signedPercent(row.outputIndex)}</span></td> : null}
+          <td>{time(person.mean_analysis_seconds)}{row.timeIndex != null && canViewOthers ? <small>{signedPercent(row.timeIndex)} vs. mediana</small> : null}</td>
+          <td>{percent(row.coverage,1)}</td>
+          <td>{row.topType ? taskTypeLabel(row.topType) : '—'}</td>
+          <td><button type="button" className="task-results-link" onClick={() => setFocusPerson(person.id)}>Perfil</button></td>
+        </tr>;})}
+        {!sorted.length && <tr><td colSpan={canViewOthers ? 8 : 7}>
           {shown ? 'Sem conclusões no período.' : 'Aguardando dados.'}
         </td></tr>}</tbody>
       </table></div>
     </article>
+    {focused && <div className="task-results-dialog-backdrop" onMouseDown={event=>{ if(event.target===event.currentTarget)setFocusPerson(null); }}>
+      <section className="task-results-dialog task-results-profile" role="dialog" aria-modal="true" aria-label={'Perfil de ' + focused.person.name}>
+        <header className="task-results-dialog-heading">
+          <div><h2>{focused.person.name}</h2><span>{formatInt(focused.person.completed)} concluídos · {percent(focused.person.completed,total)} da equipe</span></div>
+          <button type="button" aria-label="Fechar perfil" onClick={()=>setFocusPerson(null)}><X size={18}/></button>
+        </header>
+        <div className="task-results-profile-kpis">
+          <div><small>Por dia útil</small><strong>{decimal(focused.row.perDay)}</strong></div>
+          <div><small>vs. mediana de entregas</small><strong className={'task-results-delta ' + deltaTone(focused.row.outputIndex)}>{canViewOthers ? signedPercent(focused.row.outputIndex) : '—'}</strong></div>
+          <div><small>Tempo médio</small><strong>{time(focused.person.mean_analysis_seconds)}</strong></div>
+          <div><small>Tempo mediano</small><strong>{time(focused.person.median_analysis_seconds)}</strong></div>
+        </div>
+        <div className="task-results-table-scroll"><table className="task-results-table">
+          <thead><tr><th>Tipo</th><th>Concluídos</th><th>Participação</th><th>Tempo médio</th><th>Equipe</th></tr></thead>
+          <tbody>{Object.entries(focused.person.by_type || {}).sort((a,b)=>b[1]-a[1]).map(([type,count])=><tr key={type}>
+            <td>{taskTypeLabel(type)}</td>
+            <td>{formatInt(count)}</td>
+            <td>{percent(count,focused.person.completed)}</td>
+            <td>{time(focused.person.timing_by_type?.[type]?.mean_seconds)}</td>
+            <td>{time(typeTiming.get(type))}</td>
+          </tr>)}</tbody>
+        </table></div>
+        <p className="task-results-caption">Indicadores servem para conversas de acompanhamento: considere complexidade dos processos, ausências e redistribuições antes de concluir.</p>
+      </section>
+    </div>}
     {activeCard && <div className="task-results-dialog-backdrop" onMouseDown={event=>{
       if(event.target===event.currentTarget)setActiveCard(null);
     }}>
