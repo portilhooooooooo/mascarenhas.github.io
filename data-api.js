@@ -184,6 +184,7 @@
       // validated by production. A staging 401/403 must never revoke that
       // production session or reopen its institutional login animation.
       const stagingRead=window.MBA_STAGE_READ_BRIDGE?.enabled===true&&(
+        response.headers.get('x-mba-preview-upstream') === 'dev' ||
         /^\/api\/(?:v3\/|dashboard\/v1\/|resultados\/cadastro\/)/.test(path)||
         path==='/api/resultados/andamentos/cards');
       const error = new Error(data?.error || data?.message || 'Não foi possível concluir a solicitação.');
