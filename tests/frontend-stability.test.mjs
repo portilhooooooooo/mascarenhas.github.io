@@ -13,9 +13,11 @@ const closeApi = read('src/dashboard/operacaoEncerramentosService.ts');
 
 // Legacy HTML remains to support old links, but permission refresh must not
 // make their sidebar buttons reappear during a failed React initialization.
-for (const page of ['processos', 'tarefas', 'acordos', 'automacoes', 'dashboard']) {
+for (const page of ['processos', 'tarefas', 'acordos', 'dashboard']) {
   assert.match(auth, new RegExp("primaryNav = new Set\\(\\[[^\\]]*'"+page+"'"));
 }
+// Automações foi aposentada do menu: lotes nascem em Tarefas > Nova tarefa.
+assert.doesNotMatch(auth, /primaryNav = new Set\(\[[^\]]*'automacoes'/);
 assert.match(auth, /!primaryNav\.has\(page\)/);
 assert.match(auth, /element\.closest\('\.main-nav'\)/);
 assert.match(main, /const visiblePages = new Set\(/);

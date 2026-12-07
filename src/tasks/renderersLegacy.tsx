@@ -202,11 +202,22 @@ export function PaymentRenderer({ api, process, draftKey = '', onCompleted, onSk
     }
   };
 
+  // Resultado da consulta ao Benner no lote 'Validação de Pagamento'.
+  const meta = process.source_metadata && typeof process.source_metadata === 'object' ? process.source_metadata : {};
+  const BENNER_REASONS: Record<string, string> = {
+    liquidado_com_comprovante: 'liquidado com comprovante',
+    cancelado_ou_recusado: 'pagamento cancelado ou recusado',
+    pendente_de_pagamento: 'pagamento pendente',
+    sem_comprovante: 'liquidado sem comprovante',
+  };
+  const benner = meta.payment_action_label ? { label: String(meta.payment_action_label), reason: BENNER_REASONS[String(meta.route_reason || '')] || '' } : null;
+
   const analysisReady = (() => { try { buildPayload(); return true; } catch { return false; } })();
 
   return (
     <TaskForm className="task-renderer-form" progressive stages={PAYMENT_STAGES} dynamicStages draftKey={draftKey} onSubmit={submit} onPhaseEntered={onPhaseEntered}>
       <TaskQuestion number="1" stage="Situação do pagamento" question="O pagamento foi efetivado?">
+        {benner ? <p className="task-create-help" role="note"><strong>Benner: {benner.label}</strong>{benner.reason ? ' · ' + benner.reason : ''}</p> : null}
 
         <OptionGroup name="payment-status" value={paymentStatus} onChange={choosePaymentStatus} disabled={busy} options={[
           { value: 'pago', label: 'Sim', description: 'Pagamento efetivado' },
