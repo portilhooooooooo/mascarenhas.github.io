@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "prodReads": [
+    "/api/me",
+    "/api/me/state",
+    "/api/v4/processes",
+    "/api/v4/jobs",
+    "/api/tasks",
+    "/api/tasks/queue-assignees",
+    "/api/tasks/workspace-processes",
+    "/api/tasks/assignments",
+    "/api/tasks/results",
+    "/api/tasks/results/details",
+    "/api/tasks/results/export",
+    "/api/task-assignees",
+    "/api/motivo-derrota/catalog",
+    "/api/v4/resultados/andamentos/cards",
+    "/api/v4/resultados/cadastro/cards",
+    "/api/v4/resultados/cadastro/processos",
+    "/api/operacao/encerramentos/dashboard",
+    "/api/operacao/encerramentos/analises",
+    "/api/operacao/encerramentos/escritorios",
+    "/api/operacao/encerramentos/meta-aging-mensal"
+  ],
+  "prodReadPatterns": [
+    "^/api/tasks/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}(?:/processes)?$",
+    "^/api/task-processes/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+  ],
+  "devReads": [
+    "/api/tasks/results/overview",
+    "/api/tasks/results/overview/details",
+    "/api/tasks/results/overview/export"
+  ],
+  "devReadPatterns": [],
+  "devWrites": [
+    {
+      "method": "POST",
+      "path": "/api/tasks/payment-validation"
+    }
+  ],
+  "notes": "DEV routes require a private local upstream. Payment validation creates records and dispatches a worker; only isolated mode can enable it. No fallback to production."
+}
