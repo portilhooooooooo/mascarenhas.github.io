@@ -1,0 +1,324 @@
+/* Card da pergunta (aberto pela Semana/Mês): prancheta do processo, etapas com atalhos,
+   contexto em prosa, pergunta com opções lado a lado e rodapé em uma linha.
+   Escopo restrito ao .task-card-shell: calendário, filtros e demais telas não mudam. */
+#tarefas[data-react-tasks='true'] .task-card-shell {
+  --card-accent: var(--mba-accent, var(--mba-blue, #b95a32));
+  --card-accent-strong: var(--mba-accent-strong, #984621);
+  --card-accent-soft: var(--mba-accent-soft, var(--mba-blue-soft, #fbefe8));
+  --card-ink: var(--mba-text, #242826);
+  --card-muted: var(--mba-text-2, #525d57);
+  --card-faint: var(--mba-muted, #76807a);
+  --card-edge: var(--mba-border, #e3e6e8);
+  --card-edge-strong: var(--mba-border-strong, #d8ded8);
+  --card-control: #cbd1d5;
+  --card-subtle: var(--mba-surface-muted, #f9faf8);
+  --card-danger: #a23b2d;
+  --card-danger-soft: #f9ece9;
+  border-radius: 12px;
+  box-shadow: 0 20px 65px rgba(16, 21, 19, .2);
+}
+html[data-mba-theme='lua'] #tarefas[data-react-tasks='true'] .task-card-shell {
+  --card-control: var(--mba-border-strong, #3b4240);
+  --card-danger: #e58a7c;
+  --card-danger-soft: rgba(229, 138, 124, .14);
+}
+
+/* Prancheta: Processo N de M | número | Fatal [Em atraso] ... Copiar processo  × */
+#tarefas[data-react-tasks='true'] .task-card-shell .tasks-renderer-card.execution-card > header.execution-process-heading {
+  position: relative;
+  display: flex !important;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  min-height: 54px;
+  box-sizing: border-box;
+  padding: 8px 12px 8px 20px;
+  border-bottom: 1px solid var(--card-edge);
+  background: var(--mba-surface, #fff);
+}
+#tarefas[data-react-tasks='true'] .task-card-shell .execution-heading-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+#tarefas[data-react-tasks='true'] .task-card-shell .execution-heading-type {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+}
+#tarefas[data-react-tasks='true'] .task-card-shell .execution-heading-position {
+  flex: none;
+  font: 450 11.5px/1.3 Inter, system-ui, sans-serif;
+  color: var(--card-faint);
+  white-space: nowrap;
+}
+#tarefas[data-react-tasks='true'] .task-card-shell .execution-heading-sep {
+  flex: none;
+  width: 1px;
+  height: 16px;
+  background: var(--card-edge);
+}
+#tarefas[data-react-tasks='true'] .task-card-shell .tasks-renderer-card.execution-card > header h2 {
+  min-width: 0;
+  margin: 0;
+  font: 600 13px/1.3 Inter, system-ui, sans-serif;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+  color: var(--card-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#tarefas[data-react-tasks='true'] .task-card-shell .execution-heading-context {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font: 450 12px/1.3 Inter, system-ui, sans-serif;
+  color: var(--card-muted);
+  white-space: nowrap;
+}
+#tarefas[data-react-tasks='true'] .task-card-shell .execution-heading-context strong { font-weight: 600; color: var(--card-ink); }
+#tarefas[data-react-tasks='true'] .task-card-shell .execution-heading-fatal[data-overdue='true'] strong { color: var(--card-danger); }
+#tarefas[data-react-tasks='true'] .task-card-shell .execution-heading-context .tcal-overdue-flag {
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: var(--card-danger-soft);
+  color: var(--card-danger);
+  font-size: 11px;
+}
+#tarefas[data-react-tasks='true'] .task-card-shell .execution-heading-actions {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+}
+#tarefas[data-react-tasks='true'] .task-card-shell .execution-copy {
+  min-height: 30px;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--card-control);
+  border-radius: 7px;
+  background: var(--mba-surface, #fff);
+  color: var(--card-ink);
+  font: 450 12.5px/1 Inter, system-ui, sans-serif;
+  box-shadow: 0 1px 2px rgba(28, 32, 30, .06);
+}
+#tarefas[data-react-tasks='true'] .task-card-shell .execution-copy:hover { border-color: var(--card-edge-strong); background: var(--card-subtle); }
+#tarefas[data-react-tasks='true'] .task-card-shell .execution-close {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--card-muted);
+  cursor: pointer;
+}
+#tarefas[data-react-tasks='true'] .task-card-shell .execution-close:hover { background: var(--card-subtle); color: var(--card-ink); }
+#tarefas[data-react-tasks='true'] .task-card-shell .execution-copy-error { flex: 1 0 100%; font-size: 11.5px; color: var(--card-danger); }
+
+/* Corpo sem moldura extra: o formulário progressivo ocupa o card. */
+#tarefas[data-react-tasks='true'] .task-card-shell .execution-card .tasks-renderer-body { padding: 0; }
+
+/* Etapas com a dica de atalhos à direita. */
+#tarefas[data-react-tasks='true'] .task-station .task-card-shell form[data-qa-progressive='true']:not(.closing-v8) .qa-progress-header {
+  align-items: flex-start;
+  min-height: 0;
+  padding: 16px 24px 0;
+  border-bottom: 0;
+  gap: 14px;
+}
+#tarefas[data-react-tasks='true'] .task-card-shell form:not(.closing-v8) .qa-stage-track { gap: 6px; }
+#tarefas[data-react-tasks='true'] .task-card-shell form:not(.closing-v8) .qa-stage-segment { gap: 7px; }
+#tarefas[data-react-tasks='true'] .task-card-shell form:not(.closing-v8) .qa-stage-segment .qa-stage-bar { height: 4px; border-radius: 99px; background: var(--mba-border, #e7e9e6); }
+#tarefas[data-react-tasks='true'] .task-card-shell form:not(.closing-v8) .qa-stage-segment.active .qa-stage-bar { background: color-mix(in srgb, var(--card-accent) 50%, transparent); }
+#tarefas[data-react-tasks='true'] .task-card-shell form:not(.closing-v8) .qa-stage-segment.complete .qa-stage-bar { background: var(--card-accent); }
+#tarefas[data-react-tasks='true'] .task-card-shell form:not(.closing-v8) .qa-stage-segment small { font: 500 12px/1.3 Inter, system-ui, sans-serif; color: var(--card-faint); }
+#tarefas[data-react-tasks='true'] .task-card-shell form:not(.closing-v8) .qa-stage-segment.active small { font-weight: 600; color: var(--card-ink); }
+.qa-visually-hidden { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.qa-shortcut-hint {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font: 450 11.5px/1.3 Inter, system-ui, sans-serif;
+  color: var(--mba-muted, #76807a);
+  white-space: nowrap;
+}
+.qa-shortcut-hint kbd {
+  padding: 2px 6px;
+  border: 1px solid var(--mba-border-strong, #d8ded8);
+  border-bottom-width: 2px;
+  border-radius: 5px;
+  background: var(--mba-surface-muted, #f9faf8);
+  font: 600 11px/1.2 Inter, system-ui, sans-serif;
+  color: var(--mba-text-2, #525d57);
+}
+form.closing-v8 .qa-shortcut-hint { display: none; }
+
+/* Contexto em prosa + pergunta. */
+#tarefas[data-react-tasks='true'] .task-station .task-card-shell form[data-qa-progressive='true']:not(.closing-v8) .task-form-content.qa-form-content {
+  align-items: stretch;
+  padding: 22px 24px 24px;
+  gap: 16px;
+}
+#tarefas[data-react-tasks='true'] .task-station .task-card-shell form:not(.closing-v8) .qa-step .task-question { display: grid; gap: 16px; }
+#tarefas[data-react-tasks='true'] .task-station .task-card-shell form:not(.closing-v8) .qa-step .task-question-context {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+#tarefas[data-react-tasks='true'] .task-station .task-card-shell form:not(.closing-v8) .qa-step .task-question-context p {
+  max-width: 64ch;
+  margin: 0;
+  font: 400 15px/1.6 Inter, system-ui, sans-serif;
+  color: var(--card-muted) !important;
+}
+#tarefas[data-react-tasks='true'] .task-station .task-card-shell form:not(.closing-v8) .qa-step .task-question-context p strong { font-weight: 600; color: var(--card-ink); }
+#tarefas[data-react-tasks='true'] .task-station .task-card-shell form:not(.closing-v8) .qa-step .task-question-context-note { font: 450 12.5px/1.5 Inter, system-ui, sans-serif; color: var(--card-faint); }
+#tarefas[data-react-tasks='true'] .task-station .task-card-shell form:not(.closing-v8) .qa-step .task-question-context-note strong { font-weight: 600; color: var(--card-muted); }
+#tarefas[data-react-tasks='true'] .task-station .task-card-shell form:not(.closing-v8) .qa-step .task-question h3 {
+  font: 600 20px/1.3 Inter, system-ui, sans-serif;
+  letter-spacing: -.02em;
+  color: var(--card-ink);
+}
+#tarefas[data-react-tasks='true'] .task-station .task-card-shell form:not(.closing-v8) .qa-step .task-question-number {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); margin: 0; padding: 0; border: 0;
+}
+
+/* Opções: até quatro lado a lado, com a tecla de atalho à esquerda. */
+#tarefas[data-react-tasks='true'] .task-station .task-card-shell form:not(.closing-v8) .qa-step .task-option-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+#tarefas[data-react-tasks='true'] .task-station .task-card-shell form:not(.closing-v8) .qa-step .task-option-grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+#tarefas[data-react-tasks='true'] .task-station .task-card-shell form:not(.closing-v8) .qa-step .task-option-grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+#tarefas[data-react-tasks='true'] .task-station .task-card-shell form:not(.closing-v8) .qa-step .task-option-card > span {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  align-content: center;
+  column-gap: 12px;
+  row-gap: 3px;
+  min-height: 60px;
+  height: 100%;
+  padding: 12px 14px;
+  border: 1px solid var(--card-edge-strong);
+  border-radius: 10px;
+  background: var(--mba-surface, #fff);
+  box-shadow: 0 1px 2px rgba(28, 32, 30, .05);
+  transition: border-color .15s, box-shadow .15s, background .15s;
+}
+#tarefas[data-react-tasks='true'] .task-station .task-card-shell form:not(.closing-v8) .qa-step .task-option-card > span:hover {
+  border-color: color-mix(in srgb, var(--card-accent) 45%, var(--card-edge-strong));
+  background: var(--mba-surface, #fff);
+}
+#tarefas[data-react-tasks='true'] .task-station .task-card-shell form:not(.closing-v8) .qa-step .task-option-card input:checked + span {
+  border-color: var(--card-accent);
+  background: var(--card-accent-soft);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--card-accent) 14%, transparent);
+}
+#tarefas[data-react-tasks='true'] .task-station .task-card-shell form:not(.closing-v8) .qa-step .task-option-card input:focus-visible + span { outline: 2px solid var(--card-accent); outline-offset: 2px; }
+#tarefas[data-react-tasks='true'] .task-station .task-card-shell form:not(.closing-v8) .qa-step .task-option-card .qa-option-key {
+  grid-row: 1 / span 2;
+  align-self: center;
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--card-edge-strong);
+  border-bottom-width: 2px;
+  border-radius: 6px;
+  background: var(--card-subtle);
+  color: var(--card-muted);
+  font: 600 11.5px/1 Inter, system-ui, sans-serif;
+}
+#tarefas[data-react-tasks='true'] .task-station .task-card-shell form:not(.closing-v8) .qa-step .task-option-card input:checked + span .qa-option-key {
+  border-color: var(--card-accent-strong);
+  background: var(--card-accent);
+  color: #fff;
+}
+#tarefas[data-react-tasks='true'] .task-station .task-card-shell form:not(.closing-v8) .qa-step .task-option-card strong { grid-column: 2; font: 600 14px/1.35 Inter, system-ui, sans-serif; color: var(--card-ink); }
+#tarefas[data-react-tasks='true'] .task-station .task-card-shell form:not(.closing-v8) .qa-step .task-option-card small { grid-column: 2; font: 400 12.5px/1.4 Inter, system-ui, sans-serif; color: var(--card-muted); }
+#tarefas[data-react-tasks='true'] .task-station .task-card-shell form:not(.closing-v8) .qa-step .task-option-card:not(:has(.qa-option-key)) strong,
+#tarefas[data-react-tasks='true'] .task-station .task-card-shell form:not(.closing-v8) .qa-step .task-option-card:not(:has(.qa-option-key)) small { grid-column: 1 / -1; }
+
+/* Rodapé em uma linha: ← Anterior … Pular prazo · Próximo / Salvar e próximo. */
+#tarefas[data-react-tasks='true'] .task-station .task-card-shell form:not(.closing-v8) .qa-footer {
+  flex-wrap: nowrap;
+  justify-content: flex-start;
+  gap: 8px;
+  padding: 12px 24px;
+  border-top: 1px solid var(--card-edge);
+}
+#tarefas[data-react-tasks='true'] .task-station .task-card-shell form:not(.closing-v8) .qa-footer .qa-keyboard-nav,
+#tarefas[data-react-tasks='true'] .task-station .task-card-shell form[data-qa-progressive='true']:not(.closing-v8) .qa-footer .task-renderer-footer,
+#tarefas[data-react-tasks='true'] .task-station .task-card-shell form:not(.closing-v8) .qa-footer .task-action-left { display: contents; }
+#tarefas[data-react-tasks='true'] .task-station .task-card-shell form:not(.closing-v8) .qa-footer .qa-back-button {
+  order: 0;
+  margin-right: auto;
+  height: 36px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--card-muted);
+  font: 450 12.5px/1 Inter, system-ui, sans-serif;
+  opacity: 1;
+}
+#tarefas[data-react-tasks='true'] .task-station .task-card-shell form:not(.closing-v8) .qa-footer .qa-back-button:disabled { color: color-mix(in srgb, var(--card-muted) 45%, transparent); }
+#tarefas[data-react-tasks='true'] .task-station .task-card-shell form:not(.closing-v8) .qa-footer .task-action-left > button { order: 1; }
+#tarefas[data-react-tasks='true'] .task-station .task-card-shell form[data-qa-progressive='true']:not(.closing-v8) .qa-footer .task-renderer-footer button.secondary-button {
+  min-height: 36px;
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--card-control);
+  border-radius: 7px;
+  background: var(--mba-surface, #fff);
+  color: var(--card-muted);
+  font: 450 12.5px/1 Inter, system-ui, sans-serif;
+}
+#tarefas[data-react-tasks='true'] .task-station .task-card-shell form:not(.closing-v8) .qa-footer .qa-next-button,
+#tarefas[data-react-tasks='true'] .task-station .task-card-shell form[data-qa-progressive='true']:not(.closing-v8) .qa-footer .task-renderer-footer button.task-final-submit {
+  order: 2;
+  min-height: 36px;
+  height: 36px;
+  padding: 0 16px;
+  border: 1px solid var(--card-accent-strong);
+  border-radius: 7px;
+  background: var(--card-accent);
+  color: #fff;
+  font: 600 12.5px/1 Inter, system-ui, sans-serif;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .18), 0 1px 2px rgba(28, 32, 30, .12);
+}
+#tarefas[data-react-tasks='true'] .task-station .task-card-shell form:not(.closing-v8) .qa-footer .qa-next-button:hover,
+#tarefas[data-react-tasks='true'] .task-station .task-card-shell form[data-qa-progressive='true']:not(.closing-v8) .qa-footer .task-renderer-footer button.task-final-submit:hover:not(:disabled) { background: var(--card-accent-strong); }
+#tarefas[data-react-tasks='true'] .task-station .task-card-shell form:not(.closing-v8) .qa-footer .qa-next-button[data-ready='false'],
+#tarefas[data-react-tasks='true'] .task-station .task-card-shell form[data-qa-progressive='true']:not(.closing-v8) .qa-footer .task-renderer-footer button.task-final-submit:disabled {
+  border-color: var(--card-edge-strong);
+  background: var(--card-subtle);
+  color: var(--card-faint);
+  box-shadow: none;
+}
+
+@media (max-width: 760px) {
+  #tarefas[data-react-tasks='true'] .task-card-shell .execution-heading-main { flex-wrap: wrap; row-gap: 4px; }
+  .qa-shortcut-hint { display: none; }
+  #tarefas[data-react-tasks='true'] .task-station .task-card-shell form:not(.closing-v8) .qa-step .task-option-grid { grid-template-columns: 1fr !important; }
+  #tarefas[data-react-tasks='true'] .task-station .task-card-shell form:not(.closing-v8) .qa-footer { flex-wrap: wrap; }
+}
+
+/* Dados curtos (ex.: Pasta) entre a prancheta e as etapas, quando o tipo de tarefa os exibe. */
+#tarefas[data-react-tasks='true'] .task-card-shell .execution-card .execution-brief {
+  margin: 0;
+  padding: 10px 24px;
+  border-bottom: 1px solid var(--card-edge);
+  font-size: 12px;
+}

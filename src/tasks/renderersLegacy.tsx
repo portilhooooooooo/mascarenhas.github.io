@@ -103,26 +103,14 @@ const BENNER_SITUATION: Record<string, string> = {
   pendente_de_pagamento: 'consta como pendente de pagamento no Benner',
 };
 
-function formatAmount(value: unknown): string | null {
-  if (value === null || value === undefined || value === '') return null;
-  const number = typeof value === 'number' ? value : Number(String(value).replace(/\./g, '').replace(',', '.'));
-  return Number.isFinite(number) ? number.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) : String(value);
-}
-
 export function paymentContext(process: TaskProcess): QuestionContext | null {
   const meta = process.source_metadata && typeof process.source_metadata === 'object' ? process.source_metadata : {};
   const custom = typeof meta.analyst_briefing === 'string' ? meta.analyst_briefing.trim() : '';
   const situation = BENNER_SITUATION[String(meta.route_reason || '')];
   if (!custom && !situation && !meta.payment_action_label) return null;
-  const text = custom || `Identificamos que esse pagamento ${situation || 'foi consultado no Benner'}, e estamos com prazo de validação de comprovante aberto no CPJ.`;
-  const facts: { label: string; value: string }[] = [];
-  if (meta.payment_action_label) facts.push({ label: 'Ação sugerida', value: String(meta.payment_action_label) });
-  const folder = process.folder || meta.pasta;
-  if (folder) facts.push({ label: 'Pasta', value: String(folder) });
-  if (meta.identificador) facts.push({ label: 'Identificador', value: String(meta.identificador) });
-  const amount = formatAmount(meta.valor ?? process.provision_amount);
-  if (amount) facts.push({ label: 'Valor', value: amount });
-  return { text, facts };
+  const text = custom || <>Identificamos que esse pagamento <strong>{situation || 'foi consultado no Benner'}</strong>, e estamos com prazo de validação de comprovante aberto no CPJ.</>;
+  const note = meta.payment_action_label ? <>Ação sugerida pelo Benner: <strong>{String(meta.payment_action_label)}</strong></> : null;
+  return { text, note };
 }
 
 export function PaymentRenderer({ api, process, draftKey = '', onCompleted, onSkipped }: BaseRendererProps) {
