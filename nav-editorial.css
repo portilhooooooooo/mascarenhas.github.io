@@ -422,9 +422,6 @@ html[data-mba-theme="lua"] .app-shell {
 #tarefas[data-react-tasks='true'] :is(.task-results-insight, .task-results-profile-kpis > div) {
   box-shadow: var(--bo-card-task) !important;
 }
-#tarefas[data-react-tasks='true'] :is(.task-results-bar-track > span, .task-results-share-seg) {
-  background-image: var(--bo-workspace-satin);
-}
 #tarefas[data-react-tasks='true'] .task-results-dialog {
   box-shadow: var(--bo-card-execution), 0 20px 65px rgb(5 21 42 / 25%) !important;
 }
