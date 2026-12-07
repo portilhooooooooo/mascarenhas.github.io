@@ -16,7 +16,7 @@ export function CreateTaskModal({api,onClose,onCreated}:Props) {
   const [notice,setNotice]=useState<string|null>(null);
   const input=useRef<HTMLInputElement>(null);
   const intent=useRef<{key:string;signature:string}|null>(null);
-  const bridge=(window as Window & { MBA_STAGE_READ_BRIDGE?: {readonly?:boolean; manualTaskCreation?:boolean} }).MBA_STAGE_READ_BRIDGE;
+  const bridge=(window as Window & { MBA_STAGE_READ_BRIDGE?: {readonly?:boolean; manualTaskCreation?:boolean; experimentalPaymentValidation?:boolean} }).MBA_STAGE_READ_BRIDGE;
   const readOnly=Boolean(bridge?.readonly && !bridge.manualTaskCreation);
   const payment=type===PAYMENT_VALIDATION_TYPE;
   useEffect(()=>{
@@ -36,7 +36,7 @@ export function CreateTaskModal({api,onClose,onCreated}:Props) {
     try {
       if(payment){
         const rows=(imported as PaymentRow[]|null)||paymentCardRows(processes);
-        if(readOnly){setNotice(rows.length+' caso(s) validado(s). A gravação está bloqueada neste ambiente somente leitura.');return;}
+        if(readOnly || bridge?.experimentalPaymentValidation===false){setNotice(rows.length+' caso(s) validado(s). A execução do lote experimental está bloqueada neste ambiente.');return;}
         setBusy(true);
         const result=await api('/api/tasks/payment-validation',{method:'POST',body:JSON.stringify({rows,priority,deadline_at:deadline})});
         if(!result?.task?.id)throw new Error('A API não confirmou a criação do lote.');
