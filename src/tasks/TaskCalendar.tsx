@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import { Check, ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { priorityLevel, taskTypeLabel, workItemKey, type WorkItem } from './model';
 import './taskCalendar.css';
 
@@ -67,23 +67,16 @@ export function shiftAnchor(mode: CalendarMode, anchor: Date, direction: -1 | 1)
     : new Date(anchor.getFullYear(), anchor.getMonth() + direction, 1);
 }
 
-// Modo de atribuição: o mesmo cartão passa a marcar/desmarcar o prazo em vez de abrir a execução.
-export type CalendarPicking = { keys: ReadonlySet<string>; onToggle: (item: WorkItem) => void };
-
-function ItemButton({ item, selected, compact, onOpen, picking }: { item: WorkItem; selected: boolean; compact?: boolean; onOpen: (item: WorkItem) => void; picking?: CalendarPicking | null }) {
+function ItemButton({ item, selected, compact, onOpen }: { item: WorkItem; selected: boolean; compact?: boolean; onOpen: (item: WorkItem) => void }) {
   const priority = priorityLevel(item);
   const number = item.process.case_number || 'Processo sem número';
   const type = taskTypeLabel(item.task.type);
   const schedule = itemSchedule(item);
-  const key = workItemKey(item);
-  const picked = picking ? picking.keys.has(key) : false;
-  return <button type="button" data-item-key={key}
-    className={`tcal-item ${priority} ${selected && !picking ? 'selected' : ''} ${compact ? 'compact' : ''} ${schedule.overdue ? 'tcal-overdue' : ''} ${picking ? 'tcal-picking' : ''} ${picked ? 'tcal-picked' : ''}`}
-    aria-pressed={picking ? picked : undefined}
-    aria-label={`${picking ? (picked ? 'Desmarcar' : 'Marcar para atribuição') : 'Abrir'} ${number}, ${type}, prioridade ${PRIORITY_LABEL[priority]}${schedule.overdue ? ', em atraso' : ''}`}
+  return <button type="button" data-item-key={workItemKey(item)}
+    className={`tcal-item ${priority} ${selected ? 'selected' : ''} ${compact ? 'compact' : ''} ${schedule.overdue ? 'tcal-overdue' : ''}`}
+    aria-label={`Abrir ${number}, ${type}, prioridade ${PRIORITY_LABEL[priority]}${schedule.overdue ? ', em atraso' : ''}`}
     title={`${number} · ${type} · ${PRIORITY_LABEL[priority]}${schedule.overdue ? ' · Em atraso desde ' + schedule.original : ''}`}
-    onClick={() => picking ? picking.onToggle(item) : onOpen(item)}>
-    {picking ? <span className="tcal-pick-box" aria-hidden="true">{picked ? <Check size={11} strokeWidth={3}/> : null}</span> : null}
+    onClick={() => onOpen(item)}>
     <span className="tcal-item-main"><strong>{number}</strong>{compact ? null : <small>{type}</small>}</span>
     {schedule.overdue ? <span className="tcal-overdue-flag">Em atraso</span> : null}
     {!schedule.overdue && [0,6].includes(parseKey(schedule.date).getDay()) ? <small title="Data original do prazo">Prazo: {parseKey(schedule.date).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})}</small> : null}
@@ -91,21 +84,21 @@ function ItemButton({ item, selected, compact, onOpen, picking }: { item: WorkIt
   </button>;
 }
 
-function DayItems({ id, items, limit, activeKey, compact, expanded, onToggle, onOpen, picking }: {
-  picking?: CalendarPicking | null; id: string; items: WorkItem[]; limit: number; activeKey: string | null; compact?: boolean;
+function DayItems({ id, items, limit, activeKey, compact, expanded, onToggle, onOpen }: {
+  id: string; items: WorkItem[]; limit: number; activeKey: string | null; compact?: boolean;
   expanded: boolean; onToggle: (id: string) => void; onOpen: (item: WorkItem) => void;
 }) {
   const shown = expanded ? items : items.slice(0, limit);
   return <>
-    {shown.map(item => <ItemButton key={workItemKey(item)} item={item} compact={compact} selected={workItemKey(item) === activeKey} onOpen={onOpen} picking={picking} />)}
+    {shown.map(item => <ItemButton key={workItemKey(item)} item={item} compact={compact} selected={workItemKey(item) === activeKey} onOpen={onOpen} />)}
     {items.length > limit
       ? <button type="button" className="tcal-more" aria-expanded={expanded} onClick={() => onToggle(id)}>{expanded ? 'Mostrar menos' : `+${items.length - limit} mais`}</button>
       : null}
   </>;
 }
 
-export function TaskCalendar({ items, mode, anchor, activeKey, onModeChange, onAnchorChange, onOpen, actions, searching = false, picking = null }: {
-  picking?: CalendarPicking | null; searching?: boolean; actions?: ReactNode; items: WorkItem[]; mode: CalendarMode; anchor: Date; activeKey: string | null;
+export function TaskCalendar({ items, mode, anchor, activeKey, onModeChange, onAnchorChange, onOpen, actions, searching = false }: {
+  searching?: boolean; actions?: ReactNode; items: WorkItem[]; mode: CalendarMode; anchor: Date; activeKey: string | null;
   onModeChange: (mode: CalendarMode) => void; onAnchorChange: (anchor: Date) => void; onOpen: (item: WorkItem) => void;
 }) {
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
@@ -140,11 +133,11 @@ export function TaskCalendar({ items, mode, anchor, activeKey, onModeChange, onA
 
   const limit = mode === 'weekly' ? WEEK_LIMIT : MONTH_LIMIT;
 
-  return <section className={`tcal tcal-${mode}${picking ? ' tcal-assigning' : ''}`} aria-label="Distribuição das tarefas">
+  return <section className={`tcal tcal-${mode}`} aria-label="Distribuição das tarefas">
     <header className="tcal-toolbar">
       <div className="tcal-modes" role="group" aria-label="Modo de visualização">
-        <button type="button" aria-pressed={mode === 'weekly'} className={mode === 'weekly' ? 'active' : ''} onClick={() => onModeChange('weekly')}>Weekly</button>
-        <button type="button" aria-pressed={mode === 'monthly'} className={mode === 'monthly' ? 'active' : ''} onClick={() => onModeChange('monthly')}>Monthly</button>
+        <button type="button" aria-pressed={mode === 'weekly'} className={mode === 'weekly' ? 'active' : ''} onClick={() => onModeChange('weekly')}>Semana</button>
+        <button type="button" aria-pressed={mode === 'monthly'} className={mode === 'monthly' ? 'active' : ''} onClick={() => onModeChange('monthly')}>Mês</button>
       </div>
       <div className="tcal-nav">
         <button type="button" aria-label={mode === 'weekly' ? 'Semana anterior' : 'Mês anterior'} onClick={() => onAnchorChange(shiftAnchor(mode, anchor, -1))}><ChevronLeft size={15} /></button>
@@ -158,7 +151,7 @@ export function TaskCalendar({ items, mode, anchor, activeKey, onModeChange, onA
     <div className="tcal-scroll">
       {searching ? <section className="tcal-search-results" aria-label="Resultados da busca">
         <header><strong>Resultados da busca</strong><span>{items.length} {items.length === 1 ? 'prazo' : 'prazos'} · todos os períodos</span></header>
-        {items.length ? <div className="tcal-search-list"><DayItems id="search" items={items} limit={LANE_LIMIT} activeKey={activeKey} expanded={expanded.has('search')} onToggle={toggle} onOpen={onOpen} picking={picking}/></div> : <p>Nenhum prazo encontrado nos filtros atuais.</p>}
+        {items.length ? <div className="tcal-search-list"><DayItems id="search" items={items} limit={LANE_LIMIT} activeKey={activeKey} expanded={expanded.has('search')} onToggle={toggle} onOpen={onOpen}/></div> : <p>Nenhum prazo encontrado nos filtros atuais.</p>}
       </section> : <>{mode === 'weekly' ? <div className="tcal-kanban-scroll">
         <div className="tcal-kanban" aria-label={range.label}>
           {days.map((date, index) => {
@@ -171,7 +164,7 @@ export function TaskCalendar({ items, mode, anchor, activeKey, onModeChange, onA
                 <span className="tcal-kanban-count" aria-label={`${rows.length} pendências`}>{rows.length}</span>
               </header>
               <div className="tcal-kanban-items">
-                {rows.length ? <DayItems id={key} items={rows} limit={limit} activeKey={activeKey} expanded={expanded.has(key)} onToggle={toggle} onOpen={onOpen} picking={picking}/> : null}
+                {rows.length ? <DayItems id={key} items={rows} limit={limit} activeKey={activeKey} expanded={expanded.has(key)} onToggle={toggle} onOpen={onOpen}/> : null}
               </div>
             </section>;
           })}
@@ -184,14 +177,14 @@ export function TaskCalendar({ items, mode, anchor, activeKey, onModeChange, onA
           const dayItems = outside ? [] : buckets.byDay.get(key) || [];
           return <div key={key} role="gridcell" className={`tcal-day ${key === todayKey ? 'today' : ''} ${outside ? 'outside' : ''}`}>
             <div className="tcal-day-head"><span>{date.getDate()}{date.getDate() === 1 ? ` ${date.toLocaleDateString('pt-BR', { month: 'short' }).replace('.', '')}` : ''}</span>{dayItems.length ? <em>{dayItems.length}</em> : null}</div>
-            <div className="tcal-day-items"><DayItems id={key} items={dayItems} limit={limit} compact activeKey={activeKey} expanded={expanded.has(key)} onToggle={toggle} onOpen={onOpen} picking={picking}/></div>
+            <div className="tcal-day-items"><DayItems id={key} items={dayItems} limit={limit} compact activeKey={activeKey} expanded={expanded.has(key)} onToggle={toggle} onOpen={onOpen}/></div>
           </div>;
         })}
       </div>}
 
       {buckets.before.length ? <section className="tcal-lane overdue" aria-label="Anteriores ao período">
         <h3>Anteriores <em>{buckets.before.length}</em></h3>
-        <div><DayItems id="before" items={buckets.before} limit={LANE_LIMIT} activeKey={activeKey} expanded={expanded.has('before')} onToggle={toggle} onOpen={onOpen} picking={picking} /></div>
+        <div><DayItems id="before" items={buckets.before} limit={LANE_LIMIT} activeKey={activeKey} expanded={expanded.has('before')} onToggle={toggle} onOpen={onOpen} /></div>
       </section> : null}
       </>}
     </div>

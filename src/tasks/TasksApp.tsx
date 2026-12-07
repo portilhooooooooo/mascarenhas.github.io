@@ -1,6 +1,6 @@
 import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { CalendarCheck2, Plus, Search, Trash2, UserPlus, X } from 'lucide-react';
+import { CalendarCheck2, Plus, Search, Trash2, X } from 'lucide-react';
 import {
   TASK_STATE_META,
   processStatus,
@@ -40,8 +40,8 @@ import { runtimeScope } from './runtimeQueries';
 import { TaskResults } from './TaskResults';
 import { AssignmentsBoard } from './AssignmentsBoard';
 import { ProcessHeading, TaskBrief } from './TaskExecution';
-import { TaskCalendar, type CalendarMode, type CalendarPicking } from './TaskCalendar';
-import { AssignDeadlinesBar } from './AssignDeadlinesBar';
+import { TaskCalendar, type CalendarMode } from './TaskCalendar';
+import { AssignDeadlinesModal } from './AssignDeadlinesModal';
 import { SelectMenu } from '../dashboard/SelectMenu';
 import { getProcessUf } from './processUf';
 import './tasks.css';
@@ -185,7 +185,7 @@ export function TasksApp() {
   const [linkedPreview, setLinkedPreview] = useState<WorkItem | null>(null);
   const [linkedError, setLinkedError] = useState<string | null>(null);
   const [assignTask, setAssignTask] = useState<Task | null>(null);
-  // Weekly/Monthly são apenas modos de visualização da mesma fila filtrada.
+  // Semana/Mês são apenas modos de visualização da mesma fila filtrada.
   const [calendarMode, setCalendarMode] = useState<CalendarMode>(() => sessionStorage.getItem(CALENDAR_MODE_KEY) === 'monthly' ? 'monthly' : 'weekly');
   const [calendarAnchor, setCalendarAnchor] = useState(() => new Date());
   const [cardOpen, setCardOpen] = useState(false);
@@ -571,19 +571,11 @@ export function TasksApp() {
     if (!activeKey || !filteredItems.some(item => workItemKey(item) === activeKey)) setActiveKey(workItemKey(filteredItems[0]));
   }, [filteredItems, activeKey]);
 
-  // Toggle "Atribuir prazos": seleção no próprio Weekly/Monthly, sem abrir a execução.
+  // Card "Atribuir prazos": escolhe tipo, prazo e UF e grava só o responsável.
   const canAssignDeadlines = isMaster || user?.permissions?.['tasks.assign'] === true;
-  const [assigning, setAssigning] = useState(false);
-  const [pickedKeys, setPickedKeys] = useState<Set<string>>(() => new Set());
-  const pickedItems = useMemo(() => filteredItems.filter(item => pickedKeys.has(workItemKey(item))), [filteredItems, pickedKeys]);
-  const togglePick = useCallback((item: WorkItem) => setPickedKeys(current => {
-    const next = new Set(current); const key = workItemKey(item);
-    if (next.has(key)) next.delete(key); else next.add(key);
-    return next;
-  }), []);
-  const picking = useMemo<CalendarPicking | null>(() => assigning ? { keys: pickedKeys, onToggle: togglePick } : null, [assigning, pickedKeys, togglePick]);
-  const exitAssigning = useCallback(() => { setAssigning(false); setPickedKeys(new Set()); }, []);
-  useEffect(() => { if (tab !== 'execution' || !canAssignDeadlines) exitAssigning(); }, [tab, canAssignDeadlines, exitAssigning]);
+  const [assignOpen, setAssignOpen] = useState(false);
+  const assignableItems = useMemo(() => workItems.filter(item => isTaskActive(item.task)
+    && !['completed','cancelled','inactive'].includes(normalize(item.process.status))), [workItems]);
   const applyAssignments = useCallback((changes: Map<string, string>, message: string) => {
     setActionNotice(message);
     if (!changes.size) return;
@@ -594,7 +586,6 @@ export function TasksApp() {
       const rows = processCache.current.get(taskId) || [];
       processCache.current.set(taskId, rows.map(row => String(row.id) === processId ? { ...row, assignee_id: assignee } : row));
     }
-    setPickedKeys(current => new Set([...current].filter(key => !changes.has(key))));
     setProcessVersion(value => value + 1);
     window.setTimeout(() => {
       for (const task of tasks) if (touched.has(String(task.id))) void hydrateTask(task, true);
@@ -786,10 +777,9 @@ export function TasksApp() {
           {assigneeError ? <small className="tasks-queue-load-error" role="alert">{assigneeError}</small> : null}
         </div>
         <main className="tasks-execution-panel">{!filteredItems.length ? <div className="tasks-react-state"><strong>{loading ? 'Carregando tarefas' : 'Nenhum processo selecionado'}</strong><span>{loadError || (relevantTasks.length ? 'Selecione um filtro com processos pendentes.' : 'Não há tarefas atribuídas a este usuário.')}</span>{loadError ? <button className="secondary-button" type="button" onClick={() => void loadTaskList(true)}>Tentar novamente</button> : null}</div> : null}<TaskCalendar searching={Boolean(search.trim())} actions={<div className="task-agenda-actions">
-            {(manager || canViewOtherTasks) ? <button type="button" className="secondary-button" onClick={() => navigateTaskTab('tarefas/atribuicoes')}><UserPlus size={14}/> Atribuições</button> : null}
-            {canAssignDeadlines ? <button type="button" className={`secondary-button task-assign-toggle ${assigning ? 'active' : ''}`} role="switch" aria-checked={assigning} onClick={() => assigning ? exitAssigning() : (setAssigning(true), setCardOpen(false))}><CalendarCheck2 size={14}/> Atribuir prazos</button> : null}
+            {canAssignDeadlines ? <button type="button" className="secondary-button" onClick={() => setAssignOpen(true)}><CalendarCheck2 size={14}/> Atribuir prazos</button> : null}
             {canCreate ? <button type="button" className="secondary-button" onClick={() => setCreateOpen(true)}><Plus size={14}/> Nova tarefa</button> : null}
-          </div>} items={filteredItems} mode={calendarMode} anchor={calendarAnchor} activeKey={activeKey} onModeChange={changeCalendarMode} onAnchorChange={setCalendarAnchor} onOpen={openItem} picking={picking} />{assigning ? <AssignDeadlinesBar api={apiRequest} picked={pickedItems} onClear={() => setPickedKeys(new Set())} onExit={exitAssigning} onAssigned={applyAssignments} /> : null}{cardVisible ? <div className="task-card-layer" onMouseDown={event => { if (event.target === event.currentTarget) closeCard(); }}><div className="task-card-shell" ref={cardRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={activeItem ? `Execução de ${activeItem.process.case_number || 'processo'}` : 'Detalhe da tarefa'}>{linkedError || (!linkedPreview && !activeItem) ? <div className="task-card-bar"><button type="button" onClick={closeCard} aria-label="Fechar e voltar à visualização"><X size={14}/> Fechar</button></div> : null}{linkedError ? <div className="tasks-react-state" role="alert">{linkedError}</div> : linkedPreview ? <article className="tasks-renderer-card execution-card"><ProcessHeading task={linkedPreview.task} process={linkedPreview.process} onClose={closeCard}/><div className="task-form-content"><h3>{linkedPreview.task.title}</h3><p>Status: {taskStatusLabel(linkedPreview.process.status)} · Prioridade: {linkedPreview.task.priority}</p><p>Responsável: {linkedPreview.task.responsible_name || linkedPreview.process.assignee_id || 'Não informado'}</p><p>Prazo: {formatDate(linkedPreview.task.deadline_at)}</p><p role="status">Consulta da tarefa. A execução exige atribuição e tarefa pendente.</p></div></article> : activeItem && !canExecuteTeam && !processAssignedToUser(activeItem.task, activeItem.process, user, manager) ? <article className="tasks-renderer-card execution-card"><ProcessHeading task={activeItem.task} process={activeItem.process} onClose={closeCard}/><TaskBrief task={activeItem.task} process={activeItem.process}/><div className="task-form-content"><p><strong>Visualização da equipe</strong></p><p>Responsável selecionado: {assigneeTotals.find(person => person.id === activeItem.process.assignee_id)?.name || 'Não informado'}</p><p>Prazo: {formatDate(activeItem.task.deadline_at)}</p><p>Você pode consultar este prazo. A execução exige permissão específica para tarefas de outros responsáveis.</p></div></article> : activeItem ? <><article className="tasks-renderer-card execution-card"><ProcessHeading task={activeItem.task} process={activeItem.process} onClose={closeCard}/><TaskBrief task={activeItem.task} process={activeItem.process}/><div className="tasks-renderer-body" key={normalize(activeItem.task.type) === 'acordos' ? `agreement:${activeItem.task.id}` : workItemKey(activeItem)}>{normalize(activeItem.process.status) === 'completed' ? <div className="tasks-renderer-state"><strong>Processo concluído</strong></div> : normalize(activeItem.task.type) === 'liminar' ? <LiminarRenderer api={apiRequest} task={activeItem.task} process={activeItem.process} draftKey={qaDraftKey} onCompleted={process => markCompleted(activeItem.task, process)} onSkipped={process => markSkipped(activeItem.task, process)} /> : normalize(activeItem.task.type) === 'defesa' ? <DefenseRenderer api={apiRequest} task={activeItem.task} process={activeItem.process} draftKey={qaDraftKey} onCompleted={process => markCompleted(activeItem.task, process)} onSkipped={process => markSkipped(activeItem.task, process)} /> : normalize(activeItem.task.type) === 'encerramento' ? <ClosingRenderer api={apiRequest} task={activeItem.task} process={activeItem.process} draftKey={qaDraftKey} onCompleted={process => markCompleted(activeItem.task, process)} onDeferred={(process, reopenAt) => markClosingDeferred(activeItem.task, process, reopenAt)} onSkipped={process => markSkipped(activeItem.task, process)} /> : normalize(activeItem.task.type) === 'motivo_derrota' ? (
+          </div>} items={filteredItems} mode={calendarMode} anchor={calendarAnchor} activeKey={activeKey} onModeChange={changeCalendarMode} onAnchorChange={setCalendarAnchor} onOpen={openItem} />{cardVisible ? <div className="task-card-layer" onMouseDown={event => { if (event.target === event.currentTarget) closeCard(); }}><div className="task-card-shell" ref={cardRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={activeItem ? `Execução de ${activeItem.process.case_number || 'processo'}` : 'Detalhe da tarefa'}>{linkedError || (!linkedPreview && !activeItem) ? <div className="task-card-bar"><button type="button" onClick={closeCard} aria-label="Fechar e voltar à visualização"><X size={14}/> Fechar</button></div> : null}{linkedError ? <div className="tasks-react-state" role="alert">{linkedError}</div> : linkedPreview ? <article className="tasks-renderer-card execution-card"><ProcessHeading task={linkedPreview.task} process={linkedPreview.process} onClose={closeCard}/><div className="task-form-content"><h3>{linkedPreview.task.title}</h3><p>Status: {taskStatusLabel(linkedPreview.process.status)} · Prioridade: {linkedPreview.task.priority}</p><p>Responsável: {linkedPreview.task.responsible_name || linkedPreview.process.assignee_id || 'Não informado'}</p><p>Prazo: {formatDate(linkedPreview.task.deadline_at)}</p><p role="status">Consulta da tarefa. A execução exige atribuição e tarefa pendente.</p></div></article> : activeItem && !canExecuteTeam && !processAssignedToUser(activeItem.task, activeItem.process, user, manager) ? <article className="tasks-renderer-card execution-card"><ProcessHeading task={activeItem.task} process={activeItem.process} onClose={closeCard}/><TaskBrief task={activeItem.task} process={activeItem.process}/><div className="task-form-content"><p><strong>Visualização da equipe</strong></p><p>Responsável selecionado: {assigneeTotals.find(person => person.id === activeItem.process.assignee_id)?.name || 'Não informado'}</p><p>Prazo: {formatDate(activeItem.task.deadline_at)}</p><p>Você pode consultar este prazo. A execução exige permissão específica para tarefas de outros responsáveis.</p></div></article> : activeItem ? <><article className="tasks-renderer-card execution-card"><ProcessHeading task={activeItem.task} process={activeItem.process} onClose={closeCard}/><TaskBrief task={activeItem.task} process={activeItem.process}/><div className="tasks-renderer-body" key={normalize(activeItem.task.type) === 'acordos' ? `agreement:${activeItem.task.id}` : workItemKey(activeItem)}>{normalize(activeItem.process.status) === 'completed' ? <div className="tasks-renderer-state"><strong>Processo concluído</strong></div> : normalize(activeItem.task.type) === 'liminar' ? <LiminarRenderer api={apiRequest} task={activeItem.task} process={activeItem.process} draftKey={qaDraftKey} onCompleted={process => markCompleted(activeItem.task, process)} onSkipped={process => markSkipped(activeItem.task, process)} /> : normalize(activeItem.task.type) === 'defesa' ? <DefenseRenderer api={apiRequest} task={activeItem.task} process={activeItem.process} draftKey={qaDraftKey} onCompleted={process => markCompleted(activeItem.task, process)} onSkipped={process => markSkipped(activeItem.task, process)} /> : normalize(activeItem.task.type) === 'encerramento' ? <ClosingRenderer api={apiRequest} task={activeItem.task} process={activeItem.process} draftKey={qaDraftKey} onCompleted={process => markCompleted(activeItem.task, process)} onDeferred={(process, reopenAt) => markClosingDeferred(activeItem.task, process, reopenAt)} onSkipped={process => markSkipped(activeItem.task, process)} /> : normalize(activeItem.task.type) === 'motivo_derrota' ? (
       (activeItem.process.assignee_id !== user?.id && !canManage)
         ? <div className="task-form-content motivo-derrota-reassignment">
             <h3>Processo atribuído a outro analista</h3>
@@ -802,6 +792,7 @@ export function TasksApp() {
             onSkipped={process => markSkipped(activeItem.task, process)} />
     ) : normalize(activeItem.task.type) === 'comprovante_pagamento' ? <PaymentRenderer api={apiRequest} task={activeItem.task} process={activeItem.process} draftKey={qaDraftKey} onCompleted={process => markCompleted(activeItem.task, process)} onSkipped={process => markSkipped(activeItem.task, process)} /> : normalize(activeItem.task.type) === 'acordos' ? <AgreementRenderer api={apiRequest} task={activeItem.task} onServerProcess={agreement => alignAgreement(activeItem.task, agreement)} onAgreementCompleted={(previous, next) => completeAgreement(activeItem.task, previous, next)} onAgreementSkipped={(previous, next) => skipAgreement(activeItem.task, previous, next)} /> : normalize(activeItem.task.type) === 'protocolo' ? <ProtocolCollectionRenderer api={apiRequest} task={activeItem.task} process={activeItem.process} onCompleted={process => markCompleted(activeItem.task, process)} onSkipped={process => markSkipped(activeItem.task, process)} /> : <UnsupportedRenderer task={activeItem.task} />}</div></article></> : null}</div></div> : null}</main></section></div> : null}
 
+    {assignOpen && canAssignDeadlines ? <AssignDeadlinesModal api={apiRequest} items={assignableItems} onClose={() => setAssignOpen(false)} onAssigned={applyAssignments} /> : null}
     {createOpen && canCreate ? <CreateTaskModal api={apiRequest} onClose={() => setCreateOpen(false)} onCreated={() => loadTaskList(true)} /> : null}
     {assignTask && canManage ? <AssignTaskModal task={assignTask} onClose={() => setAssignTask(null)} onAssigned={() => loadTaskList(true)} /> : null}
   </div>;

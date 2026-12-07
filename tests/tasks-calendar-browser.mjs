@@ -64,11 +64,11 @@ try {
   assert.equal(await page.locator('.tcal-kanban-column').count(), 5);
   log('Sem seletor de dias úteis/fim de semana');
 
-  await page.getByRole('button', { name: 'Monthly' }).click();
+  await page.getByRole('button', { name: 'Mês' }).click();
   await page.locator('.tcal-monthly').waitFor();
   assert.ok(await page.locator('.tcal-day').count() >= 28);
   log('Monthly abre com', await page.locator('.tcal-day').count(), 'células e mesma fila (24)');
-  await page.getByRole('button', { name: 'Weekly' }).click();
+  await page.getByRole('button', { name: 'Semana' }).click();
   await page.locator('.tcal-weekly').waitFor();
 
   // Período: avançar uma semana e voltar para hoje.
@@ -142,10 +142,11 @@ try {
   assert.equal(await page.locator('.tasks-react-subnav button', { hasText: 'Analytics' }).count(), 1);
   assert.equal(await page.locator('.tasks-react-subnav button', { hasText: 'Produtividade' }).count(), 0);
   assert.equal(await page.locator('.tasks-react-subnav button').count(), 2);
-  assert.equal(await page.locator('.task-agenda-actions button', { hasText: 'Atribuições' }).count(), 1);
+  assert.equal(await page.locator('.task-agenda-actions button', { hasText: 'Atribuições' }).count(), 0);
+  assert.equal(await page.locator('.task-agenda-actions button', { hasText: 'Atribuir prazos' }).count(), 1);
   log('duas abas e acesso gerencial preservado');
   await page.screenshot({ path: '/tmp/tcal-weekly.png' });
-  await page.getByRole('button', { name: 'Monthly' }).click();
+  await page.getByRole('button', { name: 'Mês' }).click();
   await page.screenshot({ path: '/tmp/tcal-monthly.png' });
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 4);
   assert.equal(overflow, false);

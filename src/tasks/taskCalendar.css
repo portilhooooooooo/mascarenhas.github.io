@@ -143,28 +143,8 @@
 .task-create-v4 .task-import-preview strong{color:var(--mba-text);font-weight:600}
 
 
-/* Modo "Atribuir prazos" — só altera o cartão quando o toggle está ligado. */
-.tcal-assigning .tcal-item.tcal-picking{cursor:copy}
-.tcal-pick-box{flex:none;display:inline-grid;place-items:center;width:15px;height:15px;margin-right:6px;border:1.5px solid var(--mba-border-strong,var(--mba-text-2,#94a3b8));border-radius:4px;background:var(--mba-surface,#fff);color:#fff}
-.tcal-item.tcal-picked{outline:2px solid var(--mba-accent,#a45532);outline-offset:-2px}
-.tcal-item.tcal-picked .tcal-pick-box{background:var(--mba-accent,#a45532);border-color:var(--mba-accent,#a45532)}
-.task-assign-toggle.active{border-color:var(--mba-accent,#a45532)!important;color:var(--mba-accent,#a45532)!important;background:var(--mba-accent-soft,#f6ebe4)!important}
-.task-assign-bar{position:sticky;bottom:0;z-index:5;display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px 16px;margin-top:10px;padding:12px 14px;border:1px solid var(--mba-border,#e3eaf2);border-radius:10px;background:var(--mba-surface,#fff);box-shadow:var(--bo-card-execution,0 4px 16px rgb(40 34 29 / 8%))}
-.task-assign-bar-count{display:flex;align-items:baseline;gap:8px;min-width:0;flex:1 1 220px}
-.task-assign-bar-count strong{font-size:22px;letter-spacing:-.04em;font-variant-numeric:tabular-nums;text-shadow:var(--bo-workspace-count-depth,none)}
-.task-assign-bar-count span{font-size:11.5px;color:var(--mba-text-2,#64748b);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.task-assign-bar-field{display:grid;gap:5px;min-width:220px;font-size:11px;font-weight:600;color:var(--mba-text-2,#64748b)}
-.task-assign-bar-field select{height:35px;padding:0 10px;border:1px solid var(--mba-border,#dbe4ef);border-radius:7px;background:var(--mba-surface,#fff);color:var(--mba-text,#0f1f3d);font:500 12px Inter,sans-serif}
-.task-assign-bar-actions{display:flex;align-items:center;gap:8px}
-.task-assign-bar-close{display:inline-grid;place-items:center;width:32px;height:32px;border:0;border-radius:7px;background:transparent;color:var(--mba-text-2,#64748b);cursor:pointer}
-.task-assign-bar-close:hover{background:var(--mba-subtle,#f1f5f9)}
-.task-assign-bar-error{flex-basis:100%;color:#b91c1c;font-size:11px}
-@media(max-width:640px){.task-assign-bar-field{min-width:0;flex:1 1 100%}.task-assign-bar-actions{flex:1 1 100%;justify-content:flex-end}}
-@media(forced-colors:active){.tcal-item.tcal-picked{outline-color:Highlight}}
-.task-assign-bar{flex-wrap:nowrap}
-.task-assign-bar-count{flex-direction:column;align-items:flex-start;gap:2px}
-.task-assign-bar-count .task-assign-bar-error{flex-basis:auto}
-@media(max-width:900px){.task-assign-bar{flex-wrap:wrap}}
-.task-assign-bar{align-items:center}
-.task-assign-bar-total{display:flex;align-items:baseline;gap:8px;min-width:0}
-html[data-mba-theme="lua"] .task-assign-toggle.active{background:rgb(229 139 88 / 14%)!important;border-color:#e58b58!important;color:#f2ae84!important}
+/* Card "Atribuir prazos" — mesmo modal da criação de tarefas. */
+.task-assign-modal .task-select-field select{width:100%}
+.task-assign-check{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--mba-text-2,#64748b)}
+.task-assign-summary{margin:0;padding:10px 12px;border:1px solid var(--mba-border,#e3eaf2);border-radius:8px;background:var(--mba-surface-alt,#f8fafc);font-size:12px;color:var(--mba-text-2,#64748b)}
+.task-assign-summary strong{font-size:16px;color:var(--mba-text,#0f1f3d);font-variant-numeric:tabular-nums;margin-right:4px}
