@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { priorityLevel, taskTypeLabel, workItemKey, type WorkItem } from './model';
 import './taskCalendar.css';
@@ -53,7 +53,13 @@ const weekStart = (date: Date) => addDays(new Date(date.getFullYear(), date.getM
 export function calendarRange(mode: CalendarMode, anchor: Date) {
   if (mode === 'weekly') {
     const start = weekStart(anchor);
-    return { start, end: addDays(start, 6), label: `${start.toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' })} – ${addDays(start, 4).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' })}` };
+    const friday = addDays(start, 4);
+    const month = (date: Date) => date.toLocaleDateString('pt-BR', { month: 'short' }).replace('.', '');
+    const day = (date: Date) => String(date.getDate()).padStart(2, '0');
+    const label = start.getMonth() === friday.getMonth()
+      ? `${day(start)} – ${day(friday)} ${month(friday)} ${friday.getFullYear()}`
+      : `${day(start)} ${month(start)} – ${day(friday)} ${month(friday)} ${friday.getFullYear()}`;
+    return { start, end: addDays(start, 6), label };
   }
   const start = new Date(anchor.getFullYear(), anchor.getMonth(), 1);
   const end = new Date(anchor.getFullYear(), anchor.getMonth() + 1, 0);
@@ -133,17 +139,59 @@ export function TaskCalendar({ items, mode, anchor, activeKey, onModeChange, onA
 
   const limit = mode === 'weekly' ? WEEK_LIMIT : MONTH_LIMIT;
 
+  // Alternar Semana/Mês preserva a referência: a semana de origem é restaurada ao voltar.
+  const weekAnchor = useRef<Date | null>(null);
+  const switchMode = (next: CalendarMode) => {
+    if (next === mode) return;
+    if (next === 'monthly') { weekAnchor.current = anchor; onModeChange(next); return; }
+    const kept = weekAnchor.current;
+    onModeChange(next);
+    if (kept && kept.getFullYear() === anchor.getFullYear() && kept.getMonth() === anchor.getMonth()) onAnchorChange(kept);
+    else {
+      const now = new Date();
+      const current = anchor.getFullYear() === now.getFullYear() && anchor.getMonth() === now.getMonth();
+      onAnchorChange(current ? now : new Date(anchor.getFullYear(), anchor.getMonth(), 1));
+    }
+  };
+  const step = (direction: -1 | 1) => onAnchorChange(shiftAnchor(mode, anchor, direction));
+  const showsToday = todayKey >= startKey && todayKey <= endKey;
+
+  // Atalhos: S/M trocam a visão, ←/→ navegam, T volta a hoje. Ignorados em campos e janelas abertas.
+  const keys = useRef({ switchMode, step, today: () => onAnchorChange(new Date()) });
+  keys.current = { switchMode, step, today: () => onAnchorChange(new Date()) };
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+      const target = event.target as HTMLElement | null;
+      if (target?.closest('input, select, textarea, [contenteditable="true"], [role="dialog"], [aria-modal="true"]')) return;
+      if (document.querySelector('[aria-modal="true"]') || !document.getElementById('tarefas')?.classList.contains('active')) return;
+      const key = event.key.toLowerCase();
+      if (key === 's') keys.current.switchMode('weekly');
+      else if (key === 'm') keys.current.switchMode('monthly');
+      else if (key === 't') keys.current.today();
+      else if (event.key === 'ArrowLeft') keys.current.step(-1);
+      else if (event.key === 'ArrowRight') keys.current.step(1);
+      else return;
+      event.preventDefault();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
   return <section className={`tcal tcal-${mode}`} aria-label="Distribuição das tarefas">
     <header className="tcal-toolbar">
-      <div className="tcal-modes" role="group" aria-label="Modo de visualização">
-        <button type="button" aria-pressed={mode === 'weekly'} className={mode === 'weekly' ? 'active' : ''} onClick={() => onModeChange('weekly')}>Semana</button>
-        <button type="button" aria-pressed={mode === 'monthly'} className={mode === 'monthly' ? 'active' : ''} onClick={() => onModeChange('monthly')}>Mês</button>
-      </div>
-      <div className="tcal-nav">
-        <button type="button" aria-label={mode === 'weekly' ? 'Semana anterior' : 'Mês anterior'} onClick={() => onAnchorChange(shiftAnchor(mode, anchor, -1))}><ChevronLeft size={15} /></button>
-        <strong aria-live="polite">{range.label}</strong>
-        <button type="button" aria-label={mode === 'weekly' ? 'Próxima semana' : 'Próximo mês'} onClick={() => onAnchorChange(shiftAnchor(mode, anchor, 1))}><ChevronRight size={15} /></button>
-        <button type="button" className="tcal-today" onClick={() => onAnchorChange(new Date())}>Hoje</button>
+      <div className="tcal-period" role="group" aria-label="Período do calendário">
+        <div className={`tcal-modes tcal-switch is-${mode}`} role="group" aria-label="Modo de visualização" title="Atalhos: S semana · M mês">
+          <span className="tcal-switch-thumb" aria-hidden="true"/>
+          <button type="button" aria-pressed={mode === 'weekly'} aria-keyshortcuts="S" className={mode === 'weekly' ? 'active' : ''} onClick={() => switchMode('weekly')}>Semana</button>
+          <button type="button" aria-pressed={mode === 'monthly'} aria-keyshortcuts="M" className={mode === 'monthly' ? 'active' : ''} onClick={() => switchMode('monthly')}>Mês</button>
+        </div>
+        <div className="tcal-nav">
+          <button type="button" aria-keyshortcuts="ArrowLeft" aria-label={mode === 'weekly' ? 'Semana anterior' : 'Mês anterior'} onClick={() => step(-1)}><ChevronLeft size={15} /></button>
+          <strong aria-live="polite">{range.label}</strong>
+          <button type="button" aria-keyshortcuts="ArrowRight" aria-label={mode === 'weekly' ? 'Próxima semana' : 'Próximo mês'} onClick={() => step(1)}><ChevronRight size={15} /></button>
+          {showsToday ? null : <button type="button" className="tcal-today" aria-keyshortcuts="T" onClick={() => onAnchorChange(new Date())}>Hoje</button>}
+        </div>
       </div>
       {actions}
     </header>
