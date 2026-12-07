@@ -163,3 +163,4 @@
 @media(prefers-reduced-motion:reduce){.tcal-switch-thumb{transition:none}}
 @media(forced-colors:active){.tcal-switch-thumb{background:Highlight;forced-color-adjust:none}.tcal-switch>button.active{color:HighlightText}}
 .tcal-toolbar>.tcal-period+*{margin-left:auto}
+.tcal-pagination{display:flex;align-items:center;justify-content:space-between;gap:4px}.tcal-pagination .tcal-more{width:auto;flex:1}.tcal-pagination button:disabled{opacity:.45;cursor:default}

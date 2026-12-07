@@ -70,4 +70,3 @@ export async function collectCaseRows(source:CaseSource,{signal,maxRows=CSV_EXPO
 
 export const limitMessage=(total:number,max:number)=>
   `A relação tem ${formatCount(total)} registros; o download pelo navegador está limitado a ${formatCount(max)}. CSV não gerado.`;
-

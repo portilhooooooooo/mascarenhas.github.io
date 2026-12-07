@@ -11,8 +11,8 @@
   // stale and is discarded instead of blocking or racing the newer attempt.
   const oauthAttemptKey = 'mba_oauth_attempt';
   const oauthCurrentAttemptKey = 'mba_oauth_current_attempt';
-  // Full-screen loading on a new Microsoft sign-in or a deliberate portfolio change.
-  // The portfolio label is optional and only personalizes the status line.
+  // Shared loading for a new login or deliberate portfolio change.
+  // The optional portfolio label personalizes only the status line.
   const institutionalSwitchKey = 'mba-institutional-portfolio-switch-v1';
   const institutionalSwitchLabelKey = 'mba-institutional-portfolio-label-v1';
   const INSTITUTIONAL_LOGIN_MS = 2400;
@@ -127,7 +127,7 @@
     document.title = 'Mascarenhas Barbosa';
 
     const description = document.querySelector('meta[name="description"]');
-    if (description) description.setAttribute('content', 'Mascarenhas Barbosa — Central de Produtos');
+    if (description) description.setAttribute('content', 'Mascarenhas Barbosa — Backoffice');
 
     const favicon = document.querySelector('link[rel~="icon"]') || document.createElement('link');
     favicon.rel = 'icon';
@@ -139,9 +139,9 @@
     if (appBrand) {
       appBrand.innerHTML = `
         <img class="brand-symbol" src="/favicon-copper.svg?v=20261116-cobre" alt="" aria-hidden="true">
-        <span class="brand-word">Central de Produtos</span>
+        <span class="brand-word">Backoffice</span>
       `;
-      appBrand.setAttribute('aria-label', 'Mascarenhas Barbosa — Central de Produtos');
+      appBrand.setAttribute('aria-label', 'Mascarenhas Barbosa — Backoffice');
     }
   }
 
@@ -172,12 +172,14 @@
     document.querySelectorAll('[data-permission]').forEach(element => {
       const pageId = element.dataset.page || (element.classList.contains('page') ? element.id : '');
       element.hidden = pageId
-        ? (!canAccess(pageId) || (element.closest('.main-nav') && !['processos', 'tarefas', 'acordos', 'automacoes', 'dashboard', 'banco-dados'].includes(pageId)))
+        ? (!canAccess(pageId) || (element.closest('.main-nav') && !['processos', 'tarefas', 'acordos', 'dashboard', 'banco-dados'].includes(pageId)))
         : user.permissions[element.dataset.permission] !== true;
     });
     // The static HTML contains legacy pages required by old deep links. They are
     // not navigation items; never unhide those buttons while the React shell boots.
-    const primaryNav = new Set(['processos', 'tarefas', 'acordos', 'automacoes', 'dashboard', 'banco-dados']);
+    // 'Automações' saiu do menu: lotes (ex.: Validação de Pagamento) nascem em Tarefas > Nova tarefa.
+    // A página segue acessível por link direto até a aposentadoria completa.
+    const primaryNav = new Set(['processos', 'tarefas', 'acordos', 'dashboard', 'banco-dados']);
     document.querySelectorAll('.main-nav .nav-item').forEach(button => {
       const page = button.dataset.page || '';
       if (!primaryNav.has(page) || !canAccess(page)) {
@@ -445,9 +447,9 @@
       }
 
       if (getStoredToken()) {
-        // Show the loading screen on a new Microsoft sign-in or a deliberate
+        // Display a random message on new Microsoft sign-in or a deliberate
         // portfolio change. A normal F5, background revalidation or failed login
-        // must not impose it.
+        // must not impose the six-second welcome.
         const showInstitutionalWelcome = Boolean(code || institutionalPortfolioSwitch);
         if (showInstitutionalWelcome) document.body.classList.add('mba-auth-transition-hold');
         await loadProfileWithRetry(deadline, maxAttempts, retryBudget);
@@ -479,7 +481,7 @@
         publishLoginState({
           busy: false,
           error: unauthorizedProfile
-            ? 'Seu usuário não possui acesso ativo à Central de Produtos.'
+            ? 'Seu usuário não possui acesso ativo ao Backoffice.'
             : sessionEndMessage(error?.reason),
         });
       } else if (hasToken) {

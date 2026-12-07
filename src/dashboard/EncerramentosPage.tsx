@@ -967,7 +967,7 @@ export function EncerramentosPage({visible=true}:{visible?:boolean}) {
   return <div className="closing-page-v2 closing-page-v3" role="region" aria-label="Encerramentos">
     {(Object.keys(blockErrors).length > 0 || Boolean(error)) &&
       <DashboardRecovery hasSnapshot={Boolean(shown)} retrying={pending} onRetry={()=>void refresh(true)}/>}
-    {officesError && <DashboardRecovery hasSnapshot={offices.length>0} onRetry={()=>setOfficesRetry(value=>value+1)}/>} 
+    {officesError && <DashboardRecovery hasSnapshot={offices.length>0} onRetry={()=>setOfficesRetry(value=>value+1)}/>}
     <div className="base-geral-filters closing-filter-row closing-filter-row--standard" aria-label="Filtros de encerramentos">
       <div className="closing-date-range"><DateRangePicker start={inicio} end={fim} onChange={(start,end)=>{setInicio(start);setFim(end)}}/></div>
       <SelectMenu label="Escritório" className="base-geral-filter" value={escritorio}

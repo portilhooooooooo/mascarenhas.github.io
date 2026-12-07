@@ -104,3 +104,49 @@ export function exportTemplate() {
   xlsx.utils.book_append_sheet(book,input,'Importação');xlsx.utils.book_append_sheet(book,names,'Prazos');xlsx.utils.book_append_sheet(book,instructions,'Instruções');
   xlsx.writeFile(book,'modelo-prazos-backoffice.xlsx');
 }
+
+// Validação de Pagamento: lote consultado no Benner. A pasta é a chave primária
+// do Benner e o CNJ o fallback; IDENTIFICADOR e VALOR são opcionais.
+export const PAYMENT_VALIDATION_TYPE = 'comprovante_pagamento';
+export type PaymentRow = { processo: string | null; pasta: string | null; identificador: string | null; valor: string | null };
+const CNJ_DIGITS = /^\d{20}$/;
+function paymentUnique(rows: PaymentRow[]) {
+  if (!rows.length || rows.length>10000) throw new Error('Informe de 1 a 10.000 casos.');
+  const seen=new Set<string>();
+  for (const row of rows) {
+    const id=(row.pasta||row.processo||'')+'|'+(row.identificador||'');
+    if (seen.has(id)) throw new Error('Caso duplicado: '+(row.pasta||row.processo)+'.');
+    seen.add(id);
+  }
+  return rows;
+}
+export function paymentCardRows(text: string): PaymentRow[] {
+  return paymentUnique(text.split(/[\n;]+/).map(v=>v.trim()).filter(Boolean).map(value=>{
+    const isCnj=CNJ_DIGITS.test(value.replace(/\D/g,'')) && /^[\d.\-\s]+$/.test(value);
+    return {processo:isCnj?canonicalCnj(value):null,pasta:isCnj?null:value,identificador:null,valor:null};
+  }));
+}
+export async function importPaymentRows(file: File): Promise<PaymentRow[]> {
+  if (!/\.(xlsx|csv)$/i.test(file.name) || file.size>8*1024*1024) throw new Error('Envie XLSX ou CSV de até 8 MB.');
+  const xlsx=spreadsheet();
+  const book=xlsx.read(await file.arrayBuffer(),{type:'array',raw:false,cellDates:false});
+  const sheet=book.Sheets[book.SheetNames.includes('Importação')?'Importação':book.SheetNames[0]];
+  if (!sheet) throw new Error('Planilha vazia.');
+  const data=xlsx.utils.sheet_to_json<unknown[]>(sheet,{header:1,defval:'',blankrows:false,raw:false});
+  const headers=(data[0]||[]).map(key);
+  const col=(name:string)=>headers.indexOf(name);
+  if (col('processo')<0 && col('pasta')<0) throw new Error('A planilha precisa da coluna PROCESSO ou PASTA. IDENTIFICADOR e VALOR são opcionais.');
+  const cell=(row:unknown[],name:string)=>{const i=col(name);const v=i<0?'':String(row[i]??'').trim();return v||null;};
+  return paymentUnique(data.slice(1).filter(r=>r.some(v=>String(v??'').trim())).map(r=>({
+    processo:cell(r,'processo'),pasta:cell(r,'pasta'),identificador:cell(r,'identificador')?.toUpperCase()||null,valor:cell(r,'valor'),
+  })).filter(r=>r.processo||r.pasta));
+}
+export function exportPaymentTemplate() {
+  const xlsx=spreadsheet(), book=xlsx.utils.book_new();
+  const input=xlsx.utils.aoa_to_sheet([['PROCESSO','PASTA','IDENTIFICADOR','VALOR']]);
+  input['!cols']=[{wch:30},{wch:24},{wch:20},{wch:14}];
+  const instructions=xlsx.utils.aoa_to_sheet([['Preenchimento'],['Um caso por linha. Informe PROCESSO (CNJ) ou PASTA; a pasta é usada primeiro no Benner.'],['IDENTIFICADOR: obrigatório só quando o caso tem mais de uma solicitação de pagamento.'],['VALOR: opcional; sem ele, vale o valor da provisão no Benner.'],['Resultado: com comprovante → validar comprovante; cancelado, recusado, pendente ou sem comprovante → solicitar pagamento novamente.']]);
+  instructions['!cols']=[{wch:110}];
+  xlsx.utils.book_append_sheet(book,input,'Importação');xlsx.utils.book_append_sheet(book,instructions,'Instruções');
+  xlsx.writeFile(book,'modelo-validacao-pagamento.xlsx');
+}

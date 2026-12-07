@@ -30,11 +30,6 @@ export interface ClosingCase {
 export type MotivoDerrotaFilter = 'todos' | 'sim' | 'nao' | 'nao_verificado';
 export type ClosingIndicioFilter = 'todos' | 'INDETERMINADO' | 'DERROTA' | 'DERROTA_VOLUNTARIA' | 'VITORIA' | 'ACORDO' | 'EXTINCAO';
 
-export interface ClosingSummary {
-  statuses: Record<ClosingStatus, number>;
-  total: number;
-  backend: { state: string; message?: string | null; updated_at?: string | null };
-}
 export interface ClosingList {rows: ClosingCase[]; total: number; limit: number; offset: number;}
 export interface ClosingSendResult {job_ids: string[]; queued: number; rejected?: number;}
 
@@ -43,9 +38,6 @@ function api(): ApiClient {
   const client = (window as Window & {MBA_AUTOMATION_API?: ApiClient}).MBA_AUTOMATION_API;
   if (!client) throw new Error('A API do Backoffice não foi inicializada.');
   return client;
-}
-export function getClosingSummary(): Promise<ClosingSummary> {
-  return api().request('/api/operacao/encerramentos/summary');
 }
 export function getClosingCases(status: ClosingStatus, limit: number, offset: number, search = '', motivoDerrota: MotivoDerrotaFilter = 'todos', indicio: ClosingIndicioFilter = 'todos', enviado: 'todos' | 'sim' | 'nao' = 'todos', tipoValidado: ClosingValidatedFilter = 'todos', signal?:AbortSignal): Promise<ClosingList> {
   const query = new URLSearchParams({status, limit: String(limit), offset: String(offset)});
@@ -60,61 +52,4 @@ export function sendClosingsToBenner(items: {cnj: string; andamento: string}[]):
   return api().request('/api/operacao/encerramentos/enviar-benner', {
     method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({items}),
   });
-}
-
-
-/** Evidence-only DataJud V3 snapshots; NOT human-reviewed closing aptness. */
-export interface DataJudV3Snapshot {
-  state: 'PARTIAL' | 'COMPLETE' | 'NOT_IMPORTED';
-  source: 'DATAJUD_V3';
-  source_job_id?: string;
-  expected_total?: number;
-  captured_total?: number;
-  remaining_unchecked?: number;
-  succeeded?: number;
-  failed?: number;
-  not_found?: number;
-  verified_raw?: number;
-  matched_cases?: number;
-  unknown_cases?: number;
-  preliminary_candidates?: number;
-  preliminary_with_blocker?: number;
-  source_last_at?: string | null;
-  imported_at?: string | null;
-  requires_human_review?: boolean;
-}
-export interface DataJudV3ResultRow {
-  cnj: string;
-  source_capture_status: 'SUCESSO' | 'ERRO' | 'NAO_ENCONTRADO';
-  consultado_em?: string | null;
-  identity_state: 'MATCHED' | 'UNMATCHED' | 'AMBIGUOUS';
-  classificacao_preliminar?: string | null;
-  indicio_apto?: boolean | null;
-  evidencia_verificada: boolean;
-  bloqueio_reportado?: boolean | null;
-  ultima_movimentacao_em?: string | null;
-  validacao_humana: 'NAO_INFERIDA_DESTA_FONTE';
-  pode_enviar_benner: false;
-}
-export interface DataJudV3ResultList {
-  rows: DataJudV3ResultRow[];
-  total: number;
-  limit: number;
-  offset: number;
-  completion_state: 'PARTIAL' | 'COMPLETE';
-}
-
-export function getDataJudV3Snapshot(): Promise<DataJudV3Snapshot> {
-  return api().request('/api/operacao/encerramentos/datajud-v3');
-}
-
-export function getDataJudV3Results(
-  status: 'TODOS' | 'SUCESSO' | 'ERRO' | 'NAO_ENCONTRADO',
-  limit: number,
-  offset: number,
-  search = '',
-): Promise<DataJudV3ResultList> {
-  const query = new URLSearchParams({status,limit:String(limit),offset:String(offset)});
-  if (search.trim()) query.set('q',search.trim());
-  return api().request('/api/operacao/encerramentos/datajud-v3/items?' + query);
 }

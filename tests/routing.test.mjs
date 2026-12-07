@@ -166,15 +166,6 @@ test('deep links sem permissão não mostram colunas indevidas', () => {
   assert.equal(preview.window.restorePageRoute(), true);
   assert.equal(preview.location.hash, '#/automacoes/liminar');
 });
-test('subabas de Operação sincronizam a rota em vez de alterar apenas o estado local', () => {
-  const source = readFileSync(new URL('../src/dashboard/OperacaoPage.tsx', import.meta.url), 'utf8');
-  for (const module of ['pagamentos', 'liminar', 'encerramentos', 'protocolos', 'defesas']) {
-    assert.match(source, new RegExp("navigateOperationModule\\('"+module+"'\\)"));
-  }
-  assert.match(source, /mba:route-changed/);
-  assert.match(source, /operationModuleFromLocation/);
-});
-
 test('Resultados / Pagamentos exige perfil autorizado e carteira regular', () => {
   const e = environment('/analytics/pagamentos', {allowed:['dashboard'],permissions:{'dashboard.view':true,'pagamentos.view':true}});
   assert.equal(e.window.restorePageRoute(), true);

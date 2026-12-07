@@ -94,11 +94,20 @@ function DayItems({ id, items, limit, activeKey, compact, expanded, onToggle, on
   id: string; items: WorkItem[]; limit: number; activeKey: string | null; compact?: boolean;
   expanded: boolean; onToggle: (id: string) => void; onOpen: (item: WorkItem) => void;
 }) {
-  const shown = expanded ? items : items.slice(0, limit);
+  const [page, setPage] = useState(0);
+  const pageSize = expanded ? LANE_LIMIT : limit;
+  const lastPage = Math.max(0, Math.ceil(items.length / pageSize) - 1);
+  const currentPage = expanded ? Math.min(page, lastPage) : 0;
+  const shown = items.slice(currentPage * pageSize, (currentPage + 1) * pageSize);
   return <>
     {shown.map(item => <ItemButton key={workItemKey(item)} item={item} compact={compact} selected={workItemKey(item) === activeKey} onOpen={onOpen} />)}
+    {expanded && lastPage > 0 ? <div className="tcal-pagination" aria-label="Páginas do dia">
+      <button type="button" className="tcal-more" disabled={currentPage === 0} onClick={() => setPage(currentPage - 1)}>Anterior</button>
+      <small>{currentPage + 1} / {lastPage + 1}</small>
+      <button type="button" className="tcal-more" disabled={currentPage === lastPage} onClick={() => setPage(currentPage + 1)}>Mais</button>
+    </div> : null}
     {items.length > limit
-      ? <button type="button" className="tcal-more" aria-expanded={expanded} onClick={() => onToggle(id)}>{expanded ? 'Mostrar menos' : `+${items.length - limit} mais`}</button>
+      ? <button type="button" className="tcal-more" aria-expanded={expanded} onClick={() => { setPage(0); onToggle(id); }}>{expanded ? 'Mostrar menos' : `+${items.length - limit} mais`}</button>
       : null}
   </>;
 }

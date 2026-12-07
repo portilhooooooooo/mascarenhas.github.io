@@ -69,7 +69,7 @@ assert.match(login, /id="login-display-email"/, 'corporate login must preserve t
 assert.match(login, /onSubmit=\{submitEmail\}[\s\S]*?>Continuar<\/button>/, 'corporate login must preserve the Continuar action using Microsoft SSO');
 assert.match(login, /Continuar com a Microsoft/, 'login must preserve the Microsoft sign-in option');
 assert.doesNotMatch(login, /Entrar com Google|Continuar via Google/, 'no Google sign-in is allowed');
-assert.match(login, /favicon-white\.svg\?v=20261013-original-mark/, 'login must use the original Mascarenhas symbol in white');
+assert.match(login, /favicon-copper\.svg\?v=20261116-cobre/, 'login must use the original Mascarenhas symbol in copper');
 assert.doesNotMatch(login, /id="microsoft-login"/, 'React buttons must not expose a legacy DOM control point');
 assert.doesNotMatch(login, /\.click\(\)/, 'React login must not delegate to a detached legacy button');
 
@@ -123,7 +123,11 @@ assert.doesNotMatch(dashboard, /\nmountProtocolosPage\(\);\s*$/, 'Protocolos mus
 
 assert.doesNotMatch(reactCompat, /'tasks\.view': false/, 'ownership must never change grants');
 assert.match(reactCompat, /tarefas\/comprovante-pagamento/, 'legacy task deep links must be normalized to the React workspace');
-assert.match(tasksApp, /filteredItems\.slice\(windowStart, windowStart \+ queueSize\)/, 'the visible operator queue must stay bounded by the workspace capacity');
+const taskCalendar = await readFile(new URL('../src/tasks/TaskCalendar.tsx', import.meta.url), 'utf8');
+assert.match(taskCalendar, /const LANE_LIMIT = 60;/);
+assert.match(taskCalendar, /const pageSize = expanded \? LANE_LIMIT : limit;/);
+assert.match(taskCalendar, /items\.slice\(currentPage \* pageSize, \(currentPage \+ 1\) \* pageSize\)/, 'the calendar queue must stay bounded even after expanding a day');
+assert.match(taskCalendar, /setPage\(currentPage \+ 1\)/, 'all pending work must remain accessible');
 assert.match(tasksApp, /processAssignedToUser\(task, process, user, manager\)/, 'operators must not receive another participant process from a shared task');
 assert.match(tasksApp, /allAssignedTasks/, 'management must retain completed and inactive task visibility');
 assert.match(taskModel, /if \(priority === 'high'\) return 'urgent';/, 'urgency must come from explicit assignment priority');

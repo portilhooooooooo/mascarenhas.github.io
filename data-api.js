@@ -171,6 +171,7 @@
   }
 
   async function performRequest(path, options, method) {
+    const telemetryOnly = method==='POST' && /^\/api\/task-processes\/[0-9a-f]{8}-[0-9a-f-]{27}\/telemetry$/i.test(path);
     const tokenBeforeRequest = getStoredToken();
     const portfolioBeforeRequest = getPortfolioId();
     const epochBeforeRequest=authorizationEpoch;
@@ -191,7 +192,7 @@
       error.retryAfter = response.headers.get('Retry-After');
       error.reason = ['session_replaced', 'session_revoked', 'session_expired'].includes(data?.reason) ? data.reason : 'invalid';
 
-      const sessionInvalid = !stagingRead && response.status === 401
+      const sessionInvalid = !telemetryOnly && !stagingRead && response.status === 401
         && Boolean(tokenBeforeRequest)
         && getStoredToken() === tokenBeforeRequest
         && sessionInvalidCodes.has(String(data?.code || ''));
@@ -205,7 +206,7 @@
       // staging Read Model scopes can reject a portfolio while Microsoft SSO
       // remains valid; reinitializing auth here creates a loading-screen loop.
       // Keep profile revocation as a separate, identity-wide signal.
-      if (!stagingRead && response.status === 403 && path !== '/api/me' && tokenBeforeRequest
+      if (!telemetryOnly && !stagingRead && response.status === 403 && path !== '/api/me' && tokenBeforeRequest
         && data?.code === 'PROFILE_NOT_AUTHORIZED') {
         window.MBA_CURRENT_USER = null;
         window.dispatchEvent(new Event('mba:logged-out'));
@@ -213,6 +214,8 @@
       }
       throw error;
     }
+    // Telemetry is append-only; never invalidate task queues or announce a business mutation.
+    if (telemetryOnly) return data;
     updateUserCache(path, method, data);
     updateTaskProcessCache(path, method, data);
     if(method!=='GET' && path.startsWith('/api/')){

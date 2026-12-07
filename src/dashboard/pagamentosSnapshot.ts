@@ -9,7 +9,7 @@ export type StageId = 'aprovacao'|'aberto'|'liquidado'|'interrompido';
 export type PaymentTypeBreakdown={acordo:number;condenacao:number};
 export type Snapshot = {
  version:number;source:{import_id:string;updated_at?:string|null}|null;
- cards:{total:number;paid:number;approval:number;retification:number|null;ticket_median:number|null};
+ cards:{total:number;paid:number;approval:number;ticket_median:number|null};
  monthly:{period:string;total:number;firms:Array<{credenciado:string;quantidade?:number;valor:number}>};
  filters:{offices:string[];situations:string[]};
  types:PaymentTypeBreakdown|null;
@@ -80,7 +80,7 @@ async function fallback(office:string,situation:string,signal?:AbortSignal):Prom
  }
  return {
    version:1,source:overview.importacao?{import_id:overview.importacao.id,updated_at:overview.importacao.completed_at}:null,
-   cards:{total:all.total,paid:Number(overview.cards.quantidade_pagamentos||0),approval:approvalCount,retification:null,ticket_median:overview.cards.ticket_medio??null},
+   cards:{total:all.total,paid:Number(overview.cards.quantidade_pagamentos||0),approval:approvalCount,ticket_median:overview.cards.ticket_medio??null},
    monthly,
    filters:{offices:options.filters?.credenciados||[],situations:options.filters?.situacoes||[]},
    types:null,

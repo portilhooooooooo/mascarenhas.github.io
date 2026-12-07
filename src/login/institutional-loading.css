@@ -6,7 +6,7 @@
   position:fixed;inset:0;z-index:25000;pointer-events:none;
 }
 #login-transition-root .mba-auth-transition {
-  --mba-loading-bg:#f8f6f2;
+  --mba-loading-bg:#f6f5ef;
   --mba-loading-text:#1d1b19;
   --mba-loading-muted:#77706a;
   --mba-loading-copper:#a96f4e;
@@ -34,66 +34,76 @@ body.mba-auth-transition-hold .app-shell {
 }
 body.mba-auth-transition-hold .login-screen {visibility:hidden!important}
 
-/* Hierarquia: a frase é o conteúdo; o símbolo, compacto, é o próprio indicador. */
 #login-transition-root .mba-loading {
   position:absolute;inset:0;
   display:flex;flex-direction:column;align-items:center;justify-content:center;
-  padding:24px 16px;text-align:center;
+  padding:24px 20px;text-align:center;box-sizing:border-box;
 }
-/* Assinatura discreta no topo, na posição do cabeçalho da landing. */
-#login-transition-root .mba-loading-brand {
-  position:absolute;top:28px;left:0;right:0;
-  animation:mba-loading-fade .4s ease-out both;
-}
-#login-transition-root .mba-loading-brand strong {
-  display:block;
-  font-family:"Instrument Sans",Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
-  font-weight:600;font-size:14px;line-height:1.1;
-  letter-spacing:-.015em;color:var(--mba-loading-text);
-}
-#login-transition-root .mba-loading-brand small {
-  display:block;margin-top:5px;
-  font-size:8.5px;font-weight:650;letter-spacing:.24em;
-  color:var(--mba-loading-copper);
-}
-#login-transition-root .mba-loading-center {
-  display:flex;flex-direction:column;align-items:center;gap:18px;
-}
+/* 1. O símbolo sobe de baixo para cima, como se fosse impresso. */
 #login-transition-root .mba-loading-mark {
-  width:56px;aspect-ratio:86/49;height:auto;
-  animation:mba-loading-fade .4s ease-out both;
+  width:clamp(144px,15vw,192px);max-width:82vw;aspect-ratio:86/49;height:auto;flex:none;
+  animation:mba-loading-mark .8s cubic-bezier(.2,.7,.2,1) both;
 }
 #login-transition-root .mba-loading-mark svg {
   display:block;width:100%;height:100%;
 }
-/* As três hastes acendem em sequência: progresso indeterminado dentro da marca. */
-#login-transition-root .mba-loading-mark path {
-  fill:var(--mba-loading-copper);
-  animation:mba-loading-stroke 1.6s ease-in-out infinite;
+/* 2. Tipografia institucional da navegação. */
+#login-transition-root .mba-loading-brand {
+  margin-top:12px;
+  animation:mba-loading-rise .6s .25s cubic-bezier(.2,.7,.2,1) both;
 }
-#login-transition-root .mba-loading-mark path:nth-child(2) {animation-delay:.2s;}
-#login-transition-root .mba-loading-mark path:nth-child(3) {animation-delay:.4s;}
-#login-transition-root .mba-loading-status-slot {
-  min-height:24px;display:grid;place-items:center;
+#login-transition-root .mba-loading-brand strong {
+  display:block;
+  font-family:"Instrument Sans",Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  font-weight:500;font-size:clamp(24px,3vw,32px);line-height:1.2;
+  letter-spacing:-.035em;color:var(--mba-loading-text);
+}
+#login-transition-root .mba-loading-brand small {
+  display:block;margin-top:8px;
+  font-size:10px;font-weight:600;line-height:1.4;letter-spacing:.18em;
+  color:var(--mba-loading-copper);
+}
+/* 3. Fio de cobre percorrendo uma linha fina — indeterminado, sem barra de progresso falsa. */
+#login-transition-root .mba-loading-track {
+  position:relative;overflow:hidden;
+  width:160px;height:2px;margin-top:32px;border-radius:2px;
+  background:var(--mba-loading-track);
+  animation:mba-loading-rise .5s .45s ease-out both;
+}
+#login-transition-root .mba-loading-track span {
+  position:absolute;top:0;bottom:0;left:0;width:34%;
+  border-radius:2px;background:var(--mba-loading-copper);
+  animation:mba-loading-sweep 1.5s cubic-bezier(.65,0,.35,1) infinite;
 }
 #login-transition-root .mba-loading-status {
-  margin:0;
-  font-size:16px;font-weight:500;line-height:1.5;letter-spacing:-.015em;
-  color:var(--mba-loading-text);
-  animation:mba-loading-fade .4s ease-out both;
+  min-height:18px;margin:12px 0 0;
+  font-size:12px;line-height:1.5;letter-spacing:-.01em;
+  color:var(--mba-loading-muted);
+  animation:mba-loading-fade .45s ease-out both;
 }
-#login-transition-root .mba-loading-status.is-first {animation-delay:.15s;}
-@keyframes mba-loading-stroke {
-  0%,100% {opacity:.28;}
-  35% {opacity:1;}
-  70% {opacity:.28;}
+#login-transition-root .mba-loading-status.is-first {animation-delay:.55s;}
+@keyframes mba-loading-mark {
+  from {clip-path:inset(100% 0 0 0);transform:translateY(8px);}
+  to {clip-path:inset(0 0 0 0);transform:translateY(0);}
+}
+@keyframes mba-loading-rise {
+  from {opacity:0;transform:translateY(8px);}
+  to {opacity:1;transform:translateY(0);}
 }
 @keyframes mba-loading-fade {
-  from {opacity:0;transform:translateY(5px);}
+  from {opacity:0;transform:translateY(3px);}
   to {opacity:1;transform:translateY(0);}
+}
+@keyframes mba-loading-sweep {
+  0% {transform:translateX(-100%);}
+  100% {transform:translateX(295%);}
+}
+@media(max-height:420px) {
+  #login-transition-root .mba-loading-mark {width:min(144px,30vh);}
+  #login-transition-root .mba-loading-track {margin-top:20px;}
 }
 @media(prefers-reduced-motion:reduce) {
   #login-transition-root .mba-auth-transition {transition:none}
   #login-transition-root .mba-loading * {animation:none!important;}
-  #login-transition-root .mba-loading-mark path {opacity:1;}
+  #login-transition-root .mba-loading-track span {left:33%;}
 }

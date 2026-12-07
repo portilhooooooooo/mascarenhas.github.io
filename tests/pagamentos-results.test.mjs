@@ -8,9 +8,9 @@ const page=source('src/dashboard/PagamentosResultadosPage.tsx');
 const css=source('src/dashboard/pagamentosResultados.css');
 const pie=source('src/dashboard/PagamentosTypePie.tsx');
 
-test('kanban removed, retification metric remains',()=>{
+test('kanban and retification removed',()=>{
  assert.doesNotMatch(page,/PagamentosKanban|Sem comprovante/);
- assert.match(page,/Em retificação/);
+ assert.doesNotMatch(page,/Em retificação|retification/);
  assert.doesNotMatch(css,/payments-results-board-grid/);
  assert.doesNotMatch(config,/stages:Record/);
 });
@@ -34,10 +34,9 @@ test('minimal UI: no repeated heading, supporting slogans or loose captions',()=
 test('non-authoritative payment type and receipts never invent values',()=>{
  assert.match(page,/<SelectMenu label="Tipo" value="todos" onChange=\{\(\)=>\{\}\} disabled/);
  assert.doesNotMatch(page,/<select[^>]*aria-label="Tipo de pagamento"/);
- assert.match(page,/data\?\.cards\.retification/);
  assert.match(pie,/Distribuição indisponível/);
  assert.match(pie,/conic-gradient/);
- assert.match(config,/retification:null/);
+ assert.doesNotMatch(config,/retification/);
  assert.match(config,/types:null/);
  assert.match(config,/types:PaymentTypeBreakdown\|null/);
 });

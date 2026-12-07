@@ -3,7 +3,6 @@ import { createRoot, type Root } from 'react-dom/client';
 import { ProcessosPage } from './ProcessosPage';
 import {BackofficeRead,readSource} from '../v3/backoffice';
 import { GestaoProcessualPage } from './GestaoProcessualPage';
-import { AutomacoesWorkspace } from './AutomacoesWorkspace';
 import { ControladoriaPage } from './ControladoriaPage';
 import { UsersPage } from './UsersPage';
 import { PortfolioSwitcher } from './PortfolioSwitcher';
@@ -310,21 +309,15 @@ if (processosHost) {
   syncProcessos();
 }
 
-// Automações consolidates integrations and read-only operational Kanban in testing.
+// Automações foi aposentada: lotes nascem em Tarefas > Nova tarefa.
+// Links antigos (#/automacoes/...) caem em Tarefas.
 {
-  let root:Root|null=null;
   const host=document.getElementById('automacoes');
-  const clear=()=>{root?.unmount();root=null;host?.replaceChildren();};
   const sync=()=>{
-    if(!host||!mayOpen('automacoes')){clear();return;}
-    if(host.classList.contains('active')&&!root){
-      host.replaceChildren();root=createRoot(host);
-      root.render(<StrictMode><AutomacoesWorkspace/></StrictMode>);
-    }
+    if(!host)return;
+    host.replaceChildren();
+    if(host.classList.contains('active'))(window as Window & {MBA_NAVIGATE?:(route:string)=>boolean}).MBA_NAVIGATE?.('tarefas');
   };
   if(host)new MutationObserver(sync).observe(host,{attributes:true,attributeFilter:['class']});
-  for(const event of ['mba:authenticated','mba:profile-ready','mba:module-visibility-updated'])window.addEventListener(event,sync);
-  window.addEventListener('mba:portfolio-changed',()=>{clear();sync();});
-  for(const event of ['mba:session-expired','mba:logged-out'])window.addEventListener(event,clear);
   sync();
 }
