@@ -38,5 +38,5 @@
       "path": "/api/tasks/payment-validation"
     }
   ],
-  "notes": "DEV routes require a private local upstream. Payment validation creates records and dispatches a worker; only isolated mode can enable it. No fallback to production."
+  "notes": "DEV routes require a private local upstream. Payment validation creates records and dispatches a worker; writes remain disabled until an isolated backend is verified. No fallback to production."
 }
