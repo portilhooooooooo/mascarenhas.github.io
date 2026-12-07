@@ -1,6 +1,6 @@
 import { type FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
 import type { Task, TaskProcess } from './model';
-import { TaskQuestion, TaskActionBar, TaskForm, OptionGroup } from './TaskQuestion';
+import { TaskQuestion, TaskActionBar, TaskForm, OptionGroup, type QuestionContext } from './TaskQuestion';
 import { useQaField, clearQaDraft } from './qaDraft';
 
 export type ApiRequest = (path: string, options?: RequestInit) => Promise<any>;
@@ -93,6 +93,37 @@ export function LiminarRenderer({ api, task, process, draftKey = '', onCompleted
   );
 }
 
+
+// Resultado da consulta ao Benner no lote 'Validação de Pagamento', escrito
+// como frase para o analista entender o porquê da tarefa antes de responder.
+const BENNER_SITUATION: Record<string, string> = {
+  liquidado_com_comprovante: 'está liquidado no Benner, com comprovante anexado',
+  sem_comprovante: 'está liquidado no Benner, mas sem comprovante anexado',
+  cancelado_ou_recusado: 'consta como cancelado ou recusado no Benner',
+  pendente_de_pagamento: 'consta como pendente de pagamento no Benner',
+};
+
+function formatAmount(value: unknown): string | null {
+  if (value === null || value === undefined || value === '') return null;
+  const number = typeof value === 'number' ? value : Number(String(value).replace(/\./g, '').replace(',', '.'));
+  return Number.isFinite(number) ? number.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) : String(value);
+}
+
+export function paymentContext(process: TaskProcess): QuestionContext | null {
+  const meta = process.source_metadata && typeof process.source_metadata === 'object' ? process.source_metadata : {};
+  const custom = typeof meta.analyst_briefing === 'string' ? meta.analyst_briefing.trim() : '';
+  const situation = BENNER_SITUATION[String(meta.route_reason || '')];
+  if (!custom && !situation && !meta.payment_action_label) return null;
+  const text = custom || `Identificamos que esse pagamento ${situation || 'foi consultado no Benner'}, e estamos com prazo de validação de comprovante aberto no CPJ.`;
+  const facts: { label: string; value: string }[] = [];
+  if (meta.payment_action_label) facts.push({ label: 'Ação sugerida', value: String(meta.payment_action_label) });
+  const folder = process.folder || meta.pasta;
+  if (folder) facts.push({ label: 'Pasta', value: String(folder) });
+  if (meta.identificador) facts.push({ label: 'Identificador', value: String(meta.identificador) });
+  const amount = formatAmount(meta.valor ?? process.provision_amount);
+  if (amount) facts.push({ label: 'Valor', value: amount });
+  return { text, facts };
+}
 
 export function PaymentRenderer({ api, process, draftKey = '', onCompleted, onSkipped }: BaseRendererProps) {
   const [paymentStatus, setPaymentStatus] = useQaField<string | null>(draftKey, 'payment.paymentStatus', null);
@@ -202,22 +233,13 @@ export function PaymentRenderer({ api, process, draftKey = '', onCompleted, onSk
     }
   };
 
-  // Resultado da consulta ao Benner no lote 'Validação de Pagamento'.
-  const meta = process.source_metadata && typeof process.source_metadata === 'object' ? process.source_metadata : {};
-  const BENNER_REASONS: Record<string, string> = {
-    liquidado_com_comprovante: 'liquidado com comprovante',
-    cancelado_ou_recusado: 'pagamento cancelado ou recusado',
-    pendente_de_pagamento: 'pagamento pendente',
-    sem_comprovante: 'liquidado sem comprovante',
-  };
-  const benner = meta.payment_action_label ? { label: String(meta.payment_action_label), reason: BENNER_REASONS[String(meta.route_reason || '')] || '' } : null;
+  const context = paymentContext(process);
 
   const analysisReady = (() => { try { buildPayload(); return true; } catch { return false; } })();
 
   return (
     <TaskForm className="task-renderer-form" progressive stages={PAYMENT_STAGES} dynamicStages draftKey={draftKey} onSubmit={submit} onPhaseEntered={onPhaseEntered}>
-      <TaskQuestion number="1" stage="Situação do pagamento" question="O pagamento foi efetivado?">
-        {benner ? <p className="task-create-help" role="note"><strong>Benner: {benner.label}</strong>{benner.reason ? ' · ' + benner.reason : ''}</p> : null}
+      <TaskQuestion number="1" stage="Situação do pagamento" question={context ? 'Você confirma o pagamento desse processo?' : 'O pagamento foi efetivado?'} context={context}>
 
         <OptionGroup name="payment-status" value={paymentStatus} onChange={choosePaymentStatus} disabled={busy} options={[
           { value: 'pago', label: 'Sim', description: 'Pagamento efetivado' },

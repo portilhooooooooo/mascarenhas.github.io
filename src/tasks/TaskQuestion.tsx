@@ -8,8 +8,14 @@ import type { TelemetryRecord, TelemetryMethod } from './taskTelemetry';
 type QaNavigationValue = { canSubmit: boolean };
 const QaNavigation = createContext<QaNavigationValue | null>(null);
 
-export function TaskQuestion({ number, question, children }: { number: string; question: string; stage?: string; children: ReactNode }) {
-  return <section className="task-question"><h3><span className="task-question-number">{/^[0-9]+$/.test(number) ? number.padStart(2, '0') : number}</span><span>{question}</span></h3><div className="task-question-body">{children}</div></section>;
+/** Contexto em prosa exibido acima da pergunta: explica o que o sistema já sabe do processo. */
+export type QuestionContext = { text: ReactNode; facts?: { label: string; value: ReactNode }[] };
+
+export function TaskQuestion({ number, question, context, children }: { number: string; question: string; stage?: string; context?: QuestionContext | null; children: ReactNode }) {
+  return <section className={context ? 'task-question has-context' : 'task-question'}>{context ? <div className="task-question-context" role="note">
+    <p>{context.text}</p>
+    {context.facts?.length ? <dl>{context.facts.map(fact => <div key={fact.label}><dt>{fact.label}</dt><dd>{fact.value}</dd></div>)}</dl> : null}
+  </div> : null}<h3><span className="task-question-number">{/^[0-9]+$/.test(number) ? number.padStart(2, '0') : number}</span><span>{question}</span></h3><div className="task-question-body">{children}</div></section>;
 }
 
 export function TaskActionBar({ busy, ready = true, onSkip, onSaveIntent, skipLabel = 'Pular esse prazo', submitLabel = 'Salvar e próximo', busyLabel = 'Salvando…', showSubmit = true, onAdvance, advanceReady = false, onBack }: {

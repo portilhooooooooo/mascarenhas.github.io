@@ -301,3 +301,29 @@ html[data-mba-theme='lua'] .qa-option-key,html[data-mba-theme='lua'] .qa-keyboar
   #tarefas[data-react-tasks='true'] .task-station form[data-qa-progressive='true'] .qa-form-content { flex:none; overflow:visible; }
   .qa-stage-segment small { white-space:normal; overflow:visible; }
 }
+
+/* Contexto da pergunta: frase legível sobre o que o sistema já sabe do processo. */
+#tarefas[data-react-tasks='true'] .task-station .qa-step .task-question-context {
+  display: grid;
+  gap: 10px;
+  max-width: 72ch;
+  padding: 12px 16px;
+  border-left: 3px solid var(--qa-accent, var(--mba-copper, #b8704b));
+  border-radius: 0 8px 8px 0;
+  background: var(--qa-soft, rgba(130,130,130,.08));
+}
+#tarefas[data-react-tasks='true'] .task-station .qa-step .task-question-context p {
+  margin: 0;
+  font: 450 15px/1.55 Inter, system-ui, sans-serif;
+  color: var(--qa-ink);
+  text-wrap: pretty;
+}
+#tarefas[data-react-tasks='true'] .task-station .qa-step .task-question-context dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin: 0;
+}
+#tarefas[data-react-tasks='true'] .task-station .qa-step .task-question-context dl > div { display: flex; gap: 6px; align-items: baseline; }
+#tarefas[data-react-tasks='true'] .task-station .qa-step .task-question-context dt { font: 500 12px/1.4 Inter, system-ui, sans-serif; color: var(--qa-muted); }
+#tarefas[data-react-tasks='true'] .task-station .qa-step .task-question-context dd { margin: 0; font: 600 12.5px/1.4 Inter, system-ui, sans-serif; color: var(--qa-ink); }
