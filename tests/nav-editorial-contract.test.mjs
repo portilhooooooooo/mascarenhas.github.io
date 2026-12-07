@@ -6,7 +6,6 @@ const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 const html=read('index.html');
 const css=read('nav-editorial.css');
 const build=read('build-static.mjs');
-const operation=read('src/dashboard/AutomacoesWorkspace.tsx');
 const results=read('src/dashboard/GestaoProcessualPage.tsx');
 const shell=read('src/dashboard/main.tsx');
 const theme=read('brand-theme.js');
@@ -53,12 +52,6 @@ test('usuários no rodapé respeita permissão existente',()=>{
   assert.match(css,/\.sidebar-users-button\[hidden\] \{ display:none !important/);
 });
 
-test('submódulos de Automações usam o portal do shell único',()=>{
-  assert.match(operation,/import \{createPortal\} from 'react-dom'/);
-  assert.match(operation,/const shellTabs=document\.getElementById\('mba-shell-tabs'\)/);
-  assert.match(operation,/shellTabs\?createPortal\(tabsNav,shellTabs\):tabsNav/);
-  assert.match(operation,/<AutomationKanban module=\{flow\} active=\{visible&&active===flow\}/);
-});
 test('deploy de testes inclui o CSS novo e versão anti-cache',()=>{
   assert.match(build,/'nav-editorial.css'/);
   assert.match(build,/nav-editorial\\\.css/);

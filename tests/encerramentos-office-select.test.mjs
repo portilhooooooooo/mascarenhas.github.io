@@ -16,7 +16,7 @@ test('payments selectors use React and disabled type stays unavailable',()=>{
   assert.ok(payments.includes('<SelectMenu label="Tipo" value="todos" onChange={()=>{}} disabled'));
 });
 test('all dashboard filter bars use the same React dropdown control',()=>{
-  for(const name of ['BaseGeralPage.tsx','VisaoGeralPage.tsx','OperacaoEncerramentosPage.tsx','OperacaoLiminarPage.tsx','ProtocolQueue.tsx']){
+  for(const name of ['BaseGeralPage.tsx','VisaoGeralPage.tsx','ProtocolQueue.tsx']){
     assert.match(read(name),/SelectMenu/,name);
   }
 });

@@ -8,7 +8,6 @@ const index = read('index.html');
 const qa = read('src/tasks/TaskQuestion.tsx');
 const qaStyle = read('src/tasks/qaWorkspace.css');
 const assignments = read('src/tasks/AssignmentsBoard.tsx');
-const closePage = read('src/dashboard/OperacaoEncerramentosPage.tsx');
 const closeApi = read('src/dashboard/operacaoEncerramentosService.ts');
 
 // Legacy HTML remains to support old links, but permission refresh must not
@@ -39,22 +38,19 @@ assert.match(assignments, /assignments-group-row/);
 assert.doesNotMatch(assignments, /setView\('unassigned'\)|setView\('attention'\)/);
 
 // Indication filter must go to the backend, never filter one fetched page.
-assert.match(closePage, /<SelectMenu label="Indício"/);
-assert.match(closePage, /indicioFiltro/);
 assert.match(closeApi, /query\.set\('indicio', indicio\)/);
-assert.doesNotMatch(closePage, /rows\.filter\(row=>.*datajud_tipo/);
 
 
 const tasksApp = read('src/tasks/TasksApp.tsx');
 const analyticsShell = read('src/dashboard/GestaoProcessualPage.tsx');
-const operationShell = read('src/dashboard/AutomacoesWorkspace.tsx');
 // State is preserved for navigation, but reset for permission, portfolio and session changes.
 assert.match(tasksApp, /if \(identity === lastIdentity\) return;/);
 assert.match(tasksApp, /Date\.now\(\) - lastSuccessfulTaskLoad\.current < NAVIGATION_REVALIDATE_MS/);
 assert.match(tasksApp, /setLoading\(resetCache \|\| lastSuccessfulTaskLoad\.current === 0\)/);
-assert.match(main, /if\(!host\|\|!mayOpen\('automacoes'\)\)\{clear\(\);return;\}/);
+// Automações aposentada: links antigos caem em Tarefas.
+assert.match(main, /MBA_NAVIGATE\?\.\('tarefas'\)/);
+assert.doesNotMatch(main, /AutomacoesWorkspace/);
 assert.match(main, /if \(section\.classList\.contains\('active'\) && !processosRoot\)/);
-assert.match(operationShell, /<AutomationKanban module=\{flow\} active=\{visible&&active===flow\}/);
 assert.match(analyticsShell, /visitedTabs\.includes\('encerramentos'\)/);
 assert.match(analyticsShell, /event\.type !== 'mba:authenticated'/);
 

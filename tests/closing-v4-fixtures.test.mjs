@@ -21,7 +21,6 @@ test('ausência (null) permanece distinta de INDETERMINADO',()=>{
   const indet=regular.rows.filter(r=>r.datajud_tipo==='INDETERMINADO');
   assert.ok(absent.length&&indet.length);
   assert.ok(absent.every(r=>r.datajud_indicio_apto===null&&r.fase_recursal===null));
-  assert.match(read('src/dashboard/OperacaoEncerramentosPage.tsx'),/row\.datajud_tipo\|\|'Não classificado'/);
 });
 test('isolamento: cada payload só traz sua carteira e o mesmo CNJ diverge entre elas',()=>{
   for(const body of [regular,enter]) assert.ok(body.rows.every(r=>r.portfolio_id===body.portfolio_id));

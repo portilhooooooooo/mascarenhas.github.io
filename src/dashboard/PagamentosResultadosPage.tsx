@@ -1,6 +1,6 @@
 import {useEffect,useState} from 'react';
 import {useQuery} from '@tanstack/react-query';
-import {CalendarDays,CheckCircle2,Clock3,FileX2,ReceiptText,Wallet,X} from 'lucide-react';
+import {CalendarDays,CheckCircle2,Clock3,ReceiptText,Wallet,X} from 'lucide-react';
 import {runtimeQueries,runtimeScope} from '../tasks/runtimeQueries';
 import {paymentList,paymentSnapshot,type Snapshot} from './pagamentosSnapshot';
 import {PagamentosTypePie} from './PagamentosTypePie';
@@ -10,7 +10,7 @@ import {SelectMenu} from './SelectMenu';
 import './pagamentosResultados.css';
 
 type Environment=Window&{MBA_CURRENT_USER?:{id?:string;is_master_admin?:boolean;permissions?:Record<string,boolean>};MBA_API?:{getPortfolioId?:()=>string}};
-type Detail='total'|'paid'|'approval'|'retification'|null;
+type Detail='total'|'paid'|'approval'|null;
 const amount=(n?:number|null)=>n===null||n===undefined?'—':new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(Number(n));
 const count=(n?:number|null)=>n===null||n===undefined?'—':new Intl.NumberFormat('pt-BR').format(n);
 const formatDate=(s?:string|null)=>s?s.slice(0,10).split('-').reverse().join('/'):'—';
@@ -51,7 +51,7 @@ export function PagamentosResultadosPage({visible}:{visible:boolean}){
    queryKey:['runtime-v2',scope,'pagamentos-results-detail',office,situation,dateStart,dateEnd,detail,approvalState,page],
    enabled:enabled&&!invalidDates&&!!detail,
    staleTime:45000,retry:false,refetchOnWindowFocus:false,
-   queryFn:({signal})=>paymentList(office,detail==='paid'?'Liquidado':detail==='approval'?(approvalStates.includes(situation)?situation:approvalState):detail==='retification'?'Em retificação':situation,page,25,signal,detail==='retification'?{}:dates),
+   queryFn:({signal})=>paymentList(office,detail==='paid'?'Liquidado':detail==='approval'?(approvalStates.includes(situation)?situation:approvalState):situation,page,25,signal,dates),
  },runtimeQueries);
  useEffect(()=>{setDetail(null);setPage(1);setFirmPage(1)},[office,situation,dateStart,dateEnd]);
  useEffect(()=>{
@@ -63,7 +63,6 @@ export function PagamentosResultadosPage({visible}:{visible:boolean}){
  const cards=[
    {title:'Pagamentos',value:count(data?.cards.total),kind:'total' as Detail,icon:ReceiptText,subtitle:'Registros no período'},
    {title:'Liquidados',value:count(data?.cards.paid),kind:'paid' as Detail,icon:CheckCircle2,subtitle:'Pagamentos concluídos'},
-   {title:'Em retificação',value:count(data?.cards.retification),kind:'retification' as Detail,icon:FileX2,subtitle:'Aguardando correção'},
    {title:'Em aprovação',value:count(data?.cards.approval),kind:'approval' as Detail,icon:Clock3,subtitle:'Aguardando aprovação'},
    {title:'Ticket médio',value:amount(data?.cards.ticket_median),kind:'paid' as Detail,icon:Wallet,subtitle:'Mediana dos liquidados'},
  ];
@@ -83,7 +82,7 @@ export function PagamentosResultadosPage({visible}:{visible:boolean}){
    <div className="payments-results-kpis">
      {cards.map(({title,value,kind,icon:Icon,subtitle})=>{
        const disabled=!data||(kind==='paid'&&!!situation&&situation!=='Liquidado')||(kind==='approval'&&!!situation&&!approvalStates.includes(situation));
-       return <button type="button" key={title} className="payments-results-kpi mba-metric-card" disabled={disabled} onClick={()=>{if(kind){setDetail(kind);setPage(1)}}} aria-label={title+': '+value} title={title==='Em retificação'?'Itens ativos em retificação na operação de pagamentos':''}>
+       return <button type="button" key={title} className="payments-results-kpi mba-metric-card" disabled={disabled} onClick={()=>{if(kind){setDetail(kind);setPage(1)}}} aria-label={title+': '+value}>
          <span className="payments-results-kpi-title">{title}<Icon size={15} strokeWidth={1.6}/></span>
          <strong>{snapshot.isPending && !data?<MetricDots/>:value}</strong>
        </button>;
@@ -112,7 +111,7 @@ export function PagamentosResultadosPage({visible}:{visible:boolean}){
    </div>
    {detail&&enabled?<div className="payments-results-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setDetail(null)}}>
      <section className="payments-results-dialog" role="dialog" aria-modal="true" aria-label="Detalhamento de pagamentos">
-       <header><div><h2>{detail==='total'?'Pagamentos':detail==='paid'?'Liquidados':detail==='retification'?'Em retificação':'Em aprovação'}</h2><span>{office||'Todos os escritórios'}</span></div><button type="button" aria-label="Fechar" onClick={()=>setDetail(null)}><X size={17}/></button></header>
+       <header><div><h2>{detail==='total'?'Pagamentos':detail==='paid'?'Liquidados':'Em aprovação'}</h2><span>{office||'Todos os escritórios'}</span></div><button type="button" aria-label="Fechar" onClick={()=>setDetail(null)}><X size={17}/></button></header>
        {detail==='approval'&&!situation?<div className="payments-results-approval-tabs">{approvalStates.map(value=><button type="button" key={value} aria-pressed={approvalState===value} onClick={()=>{setApprovalState(value);setPage(1)}}>{value}</button>)}</div>:null}
        <div className="payments-results-tablewrap"><table><thead><tr><th>Pasta</th><th>Escritório</th><th>Situação</th><th>Valor</th><th>Pagamento</th></tr></thead><tbody>
          {listing.data?.rows.map(row=><tr key={row.id}><td>{row.pasta}</td><td>{row.credenciado||'—'}</td><td>{row.situacao||'—'}</td><td>{amount(row.valor)}</td><td>{formatDate(row.data_pagamento)}</td></tr>)}

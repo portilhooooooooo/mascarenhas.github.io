@@ -3,7 +3,6 @@ import fs from 'node:fs';
 
 const main = fs.readFileSync('src/dashboard/main.tsx', 'utf8');
 const gestaoPage = fs.readFileSync('src/dashboard/GestaoProcessualPage.tsx', 'utf8');
-const operacaoPage = fs.readFileSync('src/dashboard/OperacaoPage.tsx', 'utf8');
 const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
 const gestaoManifest = fs.readFileSync('scripts/metabase/rebuild_gestao_processual.py', 'utf8');
 const operacaoManifest = fs.readFileSync('scripts/metabase/rebuild_operacao.py', 'utf8');
@@ -11,11 +10,7 @@ const controladoriaPatch = fs.readFileSync('scripts/metabase/patch_controladoria
 
 assert.match(gestaoPage, /BaseGeralPage/);
 assert.doesNotMatch(gestaoPage, /MetabaseGestaoEmbed/);
-assert.doesNotMatch(operacaoPage, /MetabaseOperacaoEmbed/);
-assert.match(operacaoPage, /operacaoPagamentosService/);
-assert.match(operacaoPage, /Pago com comprovante/);
-assert.match(operacaoPage, /Ação necessária/);
-assert.match(main, /AutomacoesWorkspace/);
+assert.doesNotMatch(main, /AutomacoesWorkspace/);
 assert.doesNotMatch(main, /ensureOperationSubnav|mba-operation-subnav/);
 assert.doesNotMatch(main, /CarteiraProcessualPage|AcordosAnalyticsPage|PagamentosAnalyticsPage/);
 assert.equal(pkg.dependencies?.recharts, undefined, 'recharts must not be used for process analytics');
