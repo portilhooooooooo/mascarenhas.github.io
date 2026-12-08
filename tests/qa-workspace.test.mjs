@@ -81,7 +81,7 @@ assert.match(liminar, /agreement === 'nao'/, 'Não abre as perguntas manuais');
 assert.ok(liminar.includes('savingRef.current'), 'Persistência protegida contra envio duplicado');
 assert.ok(liminar.includes('body: JSON.stringify({ agree, answers })'), 'Mantém contrato da API de validação');
 console.log('Q&A progressivo: atalhos, cache e gravação explícita verificados.');
-// A execução usa somente a pré-classificação e correções pontuais.
+// Usa as perguntas quando a triagem não entrega uma proposta.
 const screening = read('src/tasks/ClosingTaskV8.tsx');
 const live = screening.slice(screening.indexOf('function ScreeningConfirmation'),screening.indexOf('function ClosingTaskV8Form'));
 assert.match(live, /if\(props\.proposal\?\.screening\)return <ScreeningConfirmation/);
@@ -90,9 +90,9 @@ assert.match(live, /if\(value==='confirm'\)\{void save\(payload\(\{\},null\)\);r
 assert.match(live, /fields\.filter\(field=>!\(field\.key in corrections\)\)/);
 assert.match(live, /onPreview\(correctedPayload\)/);
 assert.match(live, /currentPreview\?\.conclusion|currentPreview\.conclusion/);
-assert.match(live, /Pré-classificação indisponível/);
-assert.doesNotMatch(live, /return <ClosingTaskV8Form|progressive|stages=/);
+assert.match(live, /return <ClosingTaskV8Form /);
+assert.doesNotMatch(live, /Pré-classificação indisponível/);
 assert.match(renderer, /if \(proposalState\?\.error\) return <div role="alert">/);
 assert.match(renderer, /Tentar novamente/);
 assert.doesNotMatch(renderer, /return <ClosingAnalysisFlow/);
-console.log('Proposta: concordância direta, correções e recálculo sem fallback manual.');
+console.log('Proposta: concordância direta, correções e perguntas quando falta proposta.');
