@@ -5,7 +5,7 @@ import type { Task, TaskProcess } from './model';
 import { DefenseAnalysisFlow, type DefenseAnalysisDraft } from './DefenseAnalysisFlow';
 import { ClosingAnalysisFlow, type ClosingAnalysisDraft, type ClosingPrefill } from './ClosingAnalysisFlow';
 import type { ApiRequest } from './renderersLegacy';
-import { ClosingTaskV8, type ClosingTaskDraft, type ClosingProposal } from './ClosingTaskV8';
+import { ClosingTaskV8, type ClosingTaskDraft, type ClosingProposal, type ScreeningSubmission } from './ClosingTaskV8';
 import { clearQaDraft } from './qaDraft';
 import { useTaskTelemetry } from './taskTelemetry';
 
@@ -125,20 +125,23 @@ export function ClosingRenderer({ api, task, process, draftKey = '', onCompleted
   const [error, setError] = useState<string | null>(null);
   const v8 = process.workflow_version === 8;
   const telemetry=useTaskTelemetry(api,process.id,v8);
-  const [proposalState, setProposalState] = useState<{ processId: string; proposal: ClosingProposal | null; judicialReview?: string | null } | null>(null);
+  const [proposalState, setProposalState] = useState<{ processId: string; proposal: ClosingProposal | null; judicialReview?: string | null; error?: string } | null>(null);
+  const [proposalRetry,setProposalRetry]=useState(0);
   useEffect(() => {
     if (!v8) return;
     let active = true;
+    setProposalState(null);
     void api(`/api/task-processes/${process.id}/encerramento-preview`, {
       method: 'POST', body: JSON.stringify({ proposal: true }),
     }).then(
       (value: { proposal?: ClosingProposal; judicial_review?: string | null }) => {
         if (active) setProposalState({ processId: process.id, proposal: value.proposal ?? null, judicialReview: value.judicial_review ?? null });
       },
-      () => { if (active) setProposalState({ processId: process.id, proposal: null }); },
+      (cause: any) => { if (active) setProposalState({ processId: process.id, proposal: null,
+        error: cause?.message || 'Não foi possível consultar a proposta de encerramento.' }); },
     );
     return () => { active = false; };
-  }, [api, process.id, v8]);
+  }, [api, process.id, v8, proposalRetry]);
   const classifierClassification = v8 ? null : closingClassifierClassification(process);
   const [closingPrefill, setClosingPrefill] = useState<{ processId: string; values: ClosingPrefill } | null>(null);
   useEffect(() => {
@@ -160,7 +163,7 @@ export function ClosingRenderer({ api, task, process, draftKey = '', onCompleted
     }).catch(() => { /* A telemetria não pode bloquear a execução humana. */ });
   }, [api, process.id]);
 
-  const submit = async (draft: ClosingAnalysisDraft | ClosingTaskDraft) => {
+  const submit = async (draft: ClosingAnalysisDraft | ClosingTaskDraft | ScreeningSubmission) => {
     telemetry?.record('analysis_submit_requested');
     setBusy(true);
     setError(null);
@@ -201,6 +204,7 @@ export function ClosingRenderer({ api, task, process, draftKey = '', onCompleted
 
   const previewClosing = useCallback(async (draft: ClosingTaskDraft) => api(`/api/task-processes/${process.id}/encerramento-preview`, {method:'POST',body:JSON.stringify(draft)}),[api,process.id]);
   if (v8 && proposalState?.processId !== process.id) return <p role="status">Consultando os dados do processo…</p>;
+  if (v8 && proposalState?.error) return <div role="alert"><p>{proposalState.error}</p><button type="button" onClick={()=>setProposalRetry(n=>n+1)}>Tentar novamente</button></div>;
   if(v8) return <ClosingTaskV8 key={process.id} proposal={proposalState?.proposal} judicialReview={proposalState?.judicialReview} onTelemetry={telemetry?.record} onPreview={previewClosing} draftKey={draftKey} busy={busy} error={error} onSubmit={submit} onSkip={skip}/>;
   return <ClosingAnalysisFlow
     cnj={process.case_number || 'Processo sem número'}

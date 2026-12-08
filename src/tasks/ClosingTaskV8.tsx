@@ -9,14 +9,65 @@ const fields = ['sentence_outcome','had_appeal','appellant','appeal_outcome','ap
 type Field = typeof fields[number];
 export type ClosingTaskDraft = Record<Field, Value> & {workflow_version:8;capture_contract:"judicial.semantic.v2";suspension_stage?:"before_appeal"|"before_transit";classification_agreed?:boolean;classification_disagreement_reason?:string|null;proposal_id?:string};
 type Preview = {classification:string;classification_label:string;decision:string;conclusion:string;suggested_reopen_at:string|null};
-export type ClosingProposal = { id: string; question: string; answers: Partial<Record<Field, Value>>; draft: ClosingTaskDraft };
-type Props = {judicialReview?: string | null;proposal?: ClosingProposal | null;onTelemetry?:TelemetryRecord;onPreview:(draft:ClosingTaskDraft)=>Promise<Preview>;draftKey:string;busy:boolean;error:string|null;onSubmit:(draft:ClosingTaskDraft)=>void|Promise<void>;onSkip:()=>void|Promise<void>};
+type ScreeningField = { key: string; label: string; options: { value: string; label: string }[] };
+export type ScreeningSubmission = {workflow_version:8;proposal_id:string;screening_confirmation:{corrections:Record<string,string>;detail:string|null}};
+export type ClosingProposal = { id: string; question: string; answers: Partial<Record<Field, Value>>; draft: ClosingTaskDraft;
+  screening?: {reason:string;deadline:string|null;fields:ScreeningField[]} };
+type Props = {judicialReview?: string | null;proposal?: ClosingProposal | null;onTelemetry?:TelemetryRecord;onPreview:(draft:ClosingTaskDraft)=>Promise<Preview>;draftKey:string;busy:boolean;error:string|null;onSubmit:(draft:ClosingTaskDraft|ScreeningSubmission)=>void|Promise<void>;onSkip:()=>void|Promise<void>};
 const merit = [['upheld','Procedente'],['partial','Parcialmente procedente'],['dismissed_on_merits','Improcedente'],['extinguished_without_merits','Extinção sem mérito']];
 const binary = [['true','Sim'],['false','Não'],['','Inconclusivo']];
 const costs = [['paid','Sim'],['pending','Não'],['not_applicable','Não há custas pendentes']];
 const satisfaction = [['full','Integral'],['partial','Parcial'],['none','Não'],['','Inconclusivo']];
 const reasons = [['pagamento_pendente','Pagamento pendente'],['obrigacao_fazer_pendente','Obrigação de fazer pendente'],['prazo_pendente','Prazo pendente'],['bloqueio_pendente','Bloqueio pendente'],['recurso_pendente','Recurso pendente'],['acordo_pendente','Acordo pendente'],['ausencia_decisao_definitiva','Ausência de decisão definitiva'],['outra_pendencia','Outra pendência']];
-export function ClosingTaskV8({draftKey,busy,error,onSubmit,onSkip,onPreview,onTelemetry,proposal,judicialReview}:Props) {
+function ScreeningConfirmation({proposal,draftKey,busy,error,onSubmit,onSkip}: Pick<Props,'draftKey'|'busy'|'error'|'onSubmit'|'onSkip'> & {proposal:ClosingProposal}) {
+  const [mode,setMode]=useQaField<'confirm'|'correct'|null>(draftKey,`closing.screening.${proposal.id}.mode`,null);
+  const [corrections,setCorrections]=useQaField<Record<string,string>>(draftKey,`closing.screening.${proposal.id}.corrections`,{});
+  const [detail,setDetail]=useQaField<string>(draftKey,`closing.screening.${proposal.id}.detail`,'');
+  const [editing,setEditing]=useState<string|null>(null);
+  const fields=proposal.screening?.fields ?? [];
+  const active=fields.find(field=>field.key===editing);
+  const ready=mode==='confirm'||(mode==='correct'&&Object.keys(corrections).length>0&&!active&&(!corrections.other||detail.trim().length>=6));
+  const submit=(event:FormEvent)=>{
+    event.preventDefault();
+    if(!ready||busy)return;
+    void onSubmit({workflow_version:8,proposal_id:proposal.id,screening_confirmation:{
+      corrections:mode==='confirm'?{}:corrections,
+      detail:mode==='correct'&&corrections.other?detail.trim():null,
+    }});
+  };
+  return <TaskForm className="closing-flow closing-v8" onSubmit={submit}>
+    <TaskQuestion number="1" question={proposal.question}>
+      <OptionGroup name="screening-confirmation" value={mode} disabled={busy}
+        options={[{value:'confirm',label:'Sim, confirmar'},{value:'correct',label:'Não, corrigir informação'}]}
+        onChange={value=>{setMode(value==='confirm'?'confirm':'correct');setEditing(null);}}/>
+    </TaskQuestion>
+    {mode==='correct'&&<TaskQuestion number="2" question={active?active.label:'Qual informação precisa ser corrigida?'}>
+      {!active?<OptionGroup name="screening-correction-field" value={null} disabled={busy}
+        options={fields.filter(field=>!(field.key in corrections)).map(field=>({value:field.key,label:field.label}))}
+        onChange={setEditing}/>:<>
+        <OptionGroup name="screening-correction-value" value={corrections[active.key]??null} disabled={busy}
+          options={active.options} onChange={value=>{setCorrections(prev=>({...prev,[active.key]:value}));setEditing(null);}}/>
+        <button type="button" disabled={busy} onClick={()=>setEditing(null)}>Voltar</button>
+      </>}
+      {Object.entries(corrections).map(([key,value])=>{
+        const field=fields.find(item=>item.key===key);
+        return <p key={key}>{field?.label}: {field?.options.find(option=>option.value===value)?.label}
+          {' '}<button type="button" disabled={busy} onClick={()=>setCorrections(prev=>{const next={...prev};delete next[key];return next;})}>Remover</button></p>;
+      })}
+      {corrections.other&&<label className="closing-disagreement-field"><span>Qual é o impedimento?</span>
+        <textarea value={detail} disabled={busy} maxLength={2000} rows={3} onChange={event=>setDetail(event.target.value)}/></label>}
+    </TaskQuestion>}
+    {error&&<p role="alert">{error}</p>}
+    <TaskActionBar busy={busy} ready={ready} submitLabel="Salvar e avançar" onSkip={()=>void onSkip()}/>
+  </TaskForm>;
+}
+
+export function ClosingTaskV8(props:Props) {
+  if(props.proposal?.screening)return <ScreeningConfirmation key={props.proposal.id} {...props} proposal={props.proposal}/>;
+  return <ClosingTaskV8Form {...props}/>;
+}
+
+function ClosingTaskV8Form({draftKey,busy,error,onSubmit,onSkip,onPreview,onTelemetry,proposal,judicialReview}:Props) {
   const [answers,setAnswers]=useQaField<Partial<Record<Field,Value>>>(draftKey,'closing.v8.semantic.answers',{});
   const [correction, setCorrection] = useQaField<{ id: string; field: Field } | null>(draftKey, 'closing.proposal.correction', null);
   const [selectingCorrection, setSelectingCorrection] = useState(false);
