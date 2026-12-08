@@ -8,8 +8,15 @@ import type { TelemetryRecord, TelemetryMethod } from './taskTelemetry';
 type QaNavigationValue = { canSubmit: boolean };
 const QaNavigation = createContext<QaNavigationValue | null>(null);
 
-export function TaskQuestion({ number, question, children }: { number: string; question: string; stage?: string; children: ReactNode }) {
-  return <section className="task-question"><h3><span className="task-question-number">{/^[0-9]+$/.test(number) ? number.padStart(2, '0') : number}</span><span>{question}</span></h3><div className="task-question-body">{children}</div></section>;
+/** Contexto em prosa exibido acima da pergunta: explica o que o sistema já sabe do processo. */
+export type QuestionContext = { text: ReactNode; note?: ReactNode; facts?: { label: string; value: ReactNode }[] };
+
+export function TaskQuestion({ number, question, context, children }: { number: string; question: string; stage?: string; context?: QuestionContext | null; children: ReactNode }) {
+  return <section className={context ? 'task-question has-context' : 'task-question'}>{context ? <div className="task-question-context" role="note">
+    <p>{context.text}</p>
+    {context.note ? <small className="task-question-context-note">{context.note}</small> : null}
+    {context.facts?.length ? <dl>{context.facts.map(fact => <div key={fact.label}><dt>{fact.label}</dt><dd>{fact.value}</dd></div>)}</dl> : null}
+  </div> : null}<h3><span className="task-question-number">{/^[0-9]+$/.test(number) ? number.padStart(2, '0') : number}</span><span>{question}</span></h3><div className="task-question-body">{children}</div></section>;
 }
 
 export function TaskActionBar({ busy, ready = true, onSkip, onSaveIntent, skipLabel = 'Pular esse prazo', submitLabel = 'Salvar e próximo', busyLabel = 'Salvando…', showSubmit = true, onAdvance, advanceReady = false, onBack }: {
@@ -126,6 +133,8 @@ function ProgressiveTaskForm({ children, draftKey = '', stages, stageStates, dyn
   const content = nodes.filter(child => !isValidElement(child) || child.type !== TaskActionBar);
   const [activeIndex, setActiveIndex] = useState(0);
   const formRef = useRef<HTMLFormElement>(null);
+  // Estado da pergunta visível, lido do DOM: quantos atalhos numéricos existem e se já há resposta.
+  const [stepInfo, setStepInfo] = useState({ options: 0, answered: false });
   const total = questions.length;
   const current = Math.min(activeIndex, Math.max(0, total - 1));
   const questionStages = questions.map(child => isValidElement(child) ? ((child.props as { stage?: string }).stage || '') : '');
@@ -158,6 +167,13 @@ function ProgressiveTaskForm({ children, draftKey = '', stages, stageStates, dyn
   useEffect(() => {
     setActiveIndex(index => Math.min(index, Math.max(0, total - 1)));
   }, [total]);
+
+  useEffect(() => {
+    const step = formRef.current?.querySelector<HTMLElement>('.qa-step:not([hidden])') || null;
+    const options = Math.min(9, step?.querySelectorAll('.task-option-card input[type="radio"]').length || 0);
+    const answered = hasCurrentAnswer(step);
+    setStepInfo(info => info.options === options && info.answered === answered ? info : { options, answered });
+  });
 
   // Retoma a primeira pergunta ainda sem resposta, quando existe cache da aba.
   useEffect(() => {
@@ -273,7 +289,7 @@ function ProgressiveTaskForm({ children, draftKey = '', stages, stageStates, dyn
     }}>
     <div className="qa-progress-header">
       <div className="qa-progress-title">
-        <strong>{activeStage || 'Pergunta'} · {String(current + 1).padStart(2, '0')} de {String(total).padStart(2, '0')}</strong>
+        <strong className={displayStages?.length ? 'qa-progress-label qa-visually-hidden' : 'qa-progress-label'}>{activeStage || 'Pergunta'} · {String(current + 1).padStart(2, '0')} de {String(total).padStart(2, '0')}</strong>
         {displayStages?.length ? <div className="qa-stage-track" aria-label="Progresso do fluxo" style={{ gridTemplateColumns: `repeat(${displayStages.length},minmax(0,1fr))` }}>
           {displayStages.map(stage => {
             const effective = stageStates?.[stage];
@@ -290,7 +306,11 @@ function ProgressiveTaskForm({ children, draftKey = '', stages, stageStates, dyn
           })}
         </div> : null}
       </div>
-      <span className="qa-unsaved-state">Rascunho não enviado</span>
+      <span className="qa-shortcut-hint" aria-hidden="true">
+        {stepInfo.options ? <><kbd>{stepInfo.options > 1 ? '1–' + stepInfo.options : '1'}</kbd> responde · </> : null}
+        {current < total - 1 ? <><kbd>Enter</kbd> avança · </> : submitOnFinalEnter ? <><kbd>Enter</kbd> salva · </> : null}
+        <kbd>⌫</kbd> volta
+      </span>
     </div>
     <QaNavigation.Provider value={navigation}>
       <div className="task-form-content qa-form-content">
@@ -306,9 +326,11 @@ function ProgressiveTaskForm({ children, draftKey = '', stages, stageStates, dyn
     </QaNavigation.Provider>
     <div className={closingLayout?"qa-footer closing-v8-footer":"qa-footer"}>
       <nav className="qa-keyboard-nav" aria-label="Navegação da análise">
-        <button type="button" onClick={previous} disabled={current === 0}>{closingLayout?"Voltar":"← Anterior"} <kbd>Backspace</kbd></button>
-        <span><kbd>1–9</kbd> Responder · <kbd>Enter</kbd> {navigation.canSubmit ? (submitOnFinalEnter ? 'Salvar análise' : 'Não conclui a análise') : 'Avançar'}</span>
-        {current < total - 1 ? <button type="button" className="qa-next-button" onClick={next}>Próximo</button> : null}
+        {closingLayout ? <>
+          <button type="button" onClick={previous} disabled={current === 0}>Voltar <kbd>Backspace</kbd></button>
+          <span><kbd>1–9</kbd> Responder · <kbd>Enter</kbd> {navigation.canSubmit ? (submitOnFinalEnter ? 'Salvar análise' : 'Não conclui a análise') : 'Avançar'}</span>
+        </> : <button type="button" className="qa-back-button" onClick={previous} disabled={current === 0}>← Anterior</button>}
+        {current < total - 1 ? <button type="button" className="qa-next-button" data-ready={stepInfo.answered ? 'true' : 'false'} onClick={next}>Próximo</button> : null}
       </nav>
       <QaNavigation.Provider value={navigation}>{actions}</QaNavigation.Provider>
     </div>
