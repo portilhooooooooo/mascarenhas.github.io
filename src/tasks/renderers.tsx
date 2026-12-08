@@ -135,7 +135,12 @@ export function ClosingRenderer({ api, task, process, draftKey = '', onCompleted
       method: 'POST', body: JSON.stringify({ proposal: true }),
     }).then(
       (value: { proposal?: ClosingProposal; judicial_review?: string | null }) => {
-        if (active) setProposalState({ processId: process.id, proposal: value.proposal ?? null, judicialReview: value.judicial_review ?? null });
+        if (!active) return;
+        if (!value || !Object.prototype.hasOwnProperty.call(value,'proposal')) {
+          setProposalState({processId:process.id,proposal:null,error:'A API não retornou o contrato de proposta de encerramento.'});
+          return;
+        }
+        setProposalState({ processId: process.id, proposal: value.proposal ?? null, judicialReview: value.judicial_review ?? null });
       },
       (cause: any) => { if (active) setProposalState({ processId: process.id, proposal: null,
         error: cause?.message || 'Não foi possível consultar a proposta de encerramento.' }); },
