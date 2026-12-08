@@ -81,13 +81,18 @@ assert.match(liminar, /agreement === 'nao'/, 'Não abre as perguntas manuais');
 assert.ok(liminar.includes('savingRef.current'), 'Persistência protegida contra envio duplicado');
 assert.ok(liminar.includes('body: JSON.stringify({ agree, answers })'), 'Mantém contrato da API de validação');
 console.log('Q&A progressivo: atalhos, cache e gravação explícita verificados.');
-// O lote de vitórias usa a proposta do classificador e não uma captura cega.
+// A execução usa somente a pré-classificação e correções pontuais.
 const screening = read('src/tasks/ClosingTaskV8.tsx');
-assert.match(screening, /if\(props\.proposal\?\.screening\)return <ScreeningConfirmation/);
-assert.match(screening, /screening_confirmation:\{/);
-assert.match(screening, /corrections:mode==='confirm'\?\{\}:corrections/);
-assert.match(screening, /Não, corrigir informação/);
-assert.match(screening, /fields\.filter\(field=>!\(field\.key in corrections\)\)/);
-assert.match(renderer, /if \(v8 && proposalState\?\.error\) return <div role="alert">/);
+const live = screening.slice(screening.indexOf('function ScreeningConfirmation'),screening.indexOf('function ClosingTaskV8Form'));
+assert.match(live, /if\(props\.proposal\?\.screening\)return <ScreeningConfirmation/);
+assert.match(live, /screening_confirmation:\{corrections:changes,detail:explanation\}/);
+assert.match(live, /if\(value==='confirm'\)\{void save\(payload\(\{\},null\)\);return;\}/);
+assert.match(live, /fields\.filter\(field=>!\(field\.key in corrections\)\)/);
+assert.match(live, /onPreview\(correctedPayload\)/);
+assert.match(live, /currentPreview\?\.conclusion|currentPreview\.conclusion/);
+assert.match(live, /Pré-classificação indisponível/);
+assert.doesNotMatch(live, /return <ClosingTaskV8Form|progressive|stages=/);
+assert.match(renderer, /if \(proposalState\?\.error\) return <div role="alert">/);
 assert.match(renderer, /Tentar novamente/);
-console.log('Proposta de vitória: confirmação, correções pontuais e recuperação de erro verificadas.');
+assert.doesNotMatch(renderer, /return <ClosingAnalysisFlow/);
+console.log('Proposta: concordância direta, correções e recálculo sem fallback manual.');
