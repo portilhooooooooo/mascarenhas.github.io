@@ -10,13 +10,13 @@ type Field = typeof fields[number];
 export type ClosingTaskDraft = Record<Field, Value> & {workflow_version:8;capture_contract:"judicial.semantic.v2";suspension_stage?:"before_appeal"|"before_transit";classification_agreed?:boolean;classification_disagreement_reason?:string|null;proposal_id?:string};
 type Preview = {classification:string;classification_label:string;decision:string;conclusion:string;suggested_reopen_at:string|null};
 export type ClosingProposal = { id: string; question: string; answers: Partial<Record<Field, Value>>; draft: ClosingTaskDraft };
-type Props = {proposal?: ClosingProposal | null;onTelemetry?:TelemetryRecord;onPreview:(draft:ClosingTaskDraft)=>Promise<Preview>;draftKey:string;busy:boolean;error:string|null;onSubmit:(draft:ClosingTaskDraft)=>void|Promise<void>;onSkip:()=>void|Promise<void>};
+type Props = {judicialReview?: string | null;proposal?: ClosingProposal | null;onTelemetry?:TelemetryRecord;onPreview:(draft:ClosingTaskDraft)=>Promise<Preview>;draftKey:string;busy:boolean;error:string|null;onSubmit:(draft:ClosingTaskDraft)=>void|Promise<void>;onSkip:()=>void|Promise<void>};
 const merit = [['upheld','Procedente'],['partial','Parcialmente procedente'],['dismissed_on_merits','Improcedente'],['extinguished_without_merits','Extinção sem mérito']];
 const binary = [['true','Sim'],['false','Não'],['','Inconclusivo']];
 const costs = [['paid','Sim'],['pending','Não'],['not_applicable','Não há custas pendentes']];
 const satisfaction = [['full','Integral'],['partial','Parcial'],['none','Não'],['','Inconclusivo']];
 const reasons = [['pagamento_pendente','Pagamento pendente'],['obrigacao_fazer_pendente','Obrigação de fazer pendente'],['prazo_pendente','Prazo pendente'],['bloqueio_pendente','Bloqueio pendente'],['recurso_pendente','Recurso pendente'],['acordo_pendente','Acordo pendente'],['ausencia_decisao_definitiva','Ausência de decisão definitiva'],['outra_pendencia','Outra pendência']];
-export function ClosingTaskV8({draftKey,busy,error,onSubmit,onSkip,onPreview,onTelemetry,proposal}:Props) {
+export function ClosingTaskV8({draftKey,busy,error,onSubmit,onSkip,onPreview,onTelemetry,proposal,judicialReview}:Props) {
   const [answers,setAnswers]=useQaField<Partial<Record<Field,Value>>>(draftKey,'closing.v8.semantic.answers',{});
   const [correction, setCorrection] = useQaField<{ id: string; field: Field } | null>(draftKey, 'closing.proposal.correction', null);
   const [selectingCorrection, setSelectingCorrection] = useState(false);
@@ -61,7 +61,7 @@ export function ClosingTaskV8({draftKey,busy,error,onSubmit,onSkip,onPreview,onT
   const UNKNOWN='__unknown';
   let number=0;
   const choice=(stage:Stage,field:Field,question:string,options:string[][],bool=false)=>
-    showField(field) ? <TaskQuestion key={field} number={String(++number)} stage={stage} question={question}>
+    showField(field) ? <TaskQuestion key={field} number={String(++number)} stage={stage} question={question} context={field === "sentence_outcome" && judicialReview && !currentCorrection ? { text: judicialReview } : null}>
       <OptionGroup name={field} disabled={busy}
         value={selected(field)?(val(field)===null?UNKNOWN:String(val(field))):null}
         options={options.map(([value,label])=>({value:value||UNKNOWN,label}))}

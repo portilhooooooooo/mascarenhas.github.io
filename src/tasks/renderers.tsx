@@ -125,15 +125,15 @@ export function ClosingRenderer({ api, task, process, draftKey = '', onCompleted
   const [error, setError] = useState<string | null>(null);
   const v8 = process.workflow_version === 8;
   const telemetry=useTaskTelemetry(api,process.id,v8);
-  const [proposalState, setProposalState] = useState<{ processId: string; proposal: ClosingProposal | null } | null>(null);
+  const [proposalState, setProposalState] = useState<{ processId: string; proposal: ClosingProposal | null; judicialReview?: string | null } | null>(null);
   useEffect(() => {
     if (!v8) return;
     let active = true;
     void api(`/api/task-processes/${process.id}/encerramento-preview`, {
       method: 'POST', body: JSON.stringify({ proposal: true }),
     }).then(
-      (value: { proposal?: ClosingProposal }) => {
-        if (active) setProposalState({ processId: process.id, proposal: value.proposal ?? null });
+      (value: { proposal?: ClosingProposal; judicial_review?: string | null }) => {
+        if (active) setProposalState({ processId: process.id, proposal: value.proposal ?? null, judicialReview: value.judicial_review ?? null });
       },
       () => { if (active) setProposalState({ processId: process.id, proposal: null }); },
     );
@@ -201,7 +201,7 @@ export function ClosingRenderer({ api, task, process, draftKey = '', onCompleted
 
   const previewClosing = useCallback(async (draft: ClosingTaskDraft) => api(`/api/task-processes/${process.id}/encerramento-preview`, {method:'POST',body:JSON.stringify(draft)}),[api,process.id]);
   if (v8 && proposalState?.processId !== process.id) return <p role="status">Consultando os dados do processo…</p>;
-  if(v8) return <ClosingTaskV8 key={process.id} proposal={proposalState?.proposal} onTelemetry={telemetry?.record} onPreview={previewClosing} draftKey={draftKey} busy={busy} error={error} onSubmit={submit} onSkip={skip}/>;
+  if(v8) return <ClosingTaskV8 key={process.id} proposal={proposalState?.proposal} judicialReview={proposalState?.judicialReview} onTelemetry={telemetry?.record} onPreview={previewClosing} draftKey={draftKey} busy={busy} error={error} onSubmit={submit} onSkip={skip}/>;
   return <ClosingAnalysisFlow
     cnj={process.case_number || 'Processo sem número'}
     draftKey={draftKey}
