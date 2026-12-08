@@ -99,18 +99,9 @@ function ScreeningConfirmation({proposal,draftKey,busy,error,onSubmit,onSkip,onP
 
 export function ClosingTaskV8(props:Props) {
   if(props.proposal?.screening)return <ScreeningConfirmation key={props.proposal.id} {...props} proposal={props.proposal}/>;
-  return <TaskForm className="task-renderer-form closing-confirmation-form" onSubmit={event=>event.preventDefault()}>
-    <section className="closing-confirmation-unavailable" role="status">
-      <h3>Pré-classificação indisponível</h3>
-      <p>{props.judicialReview||'Não foi possível determinar automaticamente a aptidão deste processo.'}</p>
-      <p>Não há uma proposta de encerramento para confirmar. Pule este prazo até a classificação ser verificada.</p>
-    </section>
-    {props.error&&<p className="task-renderer-error" role="alert">{props.error}</p>}
-    <TaskActionBar busy={props.busy} showSubmit={false} onSkip={()=>void props.onSkip()}/>
-  </TaskForm>;
+  return <ClosingTaskV8Form {...props} proposal={null}/>;
 }
 
-// Retido para compatibilidade com as regressões históricas; não é usado no fluxo de confirmação.
 function ClosingTaskV8Form({draftKey,busy,error,onSubmit,onSkip,onPreview,onTelemetry,proposal,judicialReview}:Props) {
   const [answers,setAnswers]=useQaField<Partial<Record<Field,Value>>>(draftKey,'closing.v8.semantic.answers',{});
   const [correction, setCorrection] = useQaField<{ id: string; field: Field } | null>(draftKey, 'closing.proposal.correction', null);
