@@ -20,7 +20,7 @@ const costs = [['paid','Sim'],['pending','Não'],['not_applicable','Não há cus
 const satisfaction = [['full','Integral'],['partial','Parcial'],['none','Não'],['','Inconclusivo']];
 const reasons = [['pagamento_pendente','Pagamento pendente'],['obrigacao_fazer_pendente','Obrigação de fazer pendente'],['prazo_pendente','Prazo pendente'],['bloqueio_pendente','Bloqueio pendente'],['recurso_pendente','Recurso pendente'],['acordo_pendente','Acordo pendente'],['ausencia_decisao_definitiva','Ausência de decisão definitiva'],['outra_pendencia','Outra pendência']];
 function ScreeningConfirmation({proposal,draftKey,busy,error,onSubmit,onSkip,onPreview,onTelemetry}: Pick<Props,'draftKey'|'busy'|'error'|'onSubmit'|'onSkip'|'onPreview'|'onTelemetry'> & {proposal:ClosingProposal}) {
-  const [mode,setMode]=useQaField<'correct'|null>(draftKey,`closing.confirmation.${proposal.id}.mode`,null);
+  const [mode,setMode]=useQaField<'confirm'|'correct'|null>(draftKey,`closing.confirmation.${proposal.id}.mode`,null);
   const [corrections,setCorrections]=useQaField<Record<string,string>>(draftKey,`closing.confirmation.${proposal.id}.corrections`,{});
   const [detail,setDetail]=useQaField<string>(draftKey,`closing.confirmation.${proposal.id}.detail`,'');
   const [editing,setEditing]=useState<string|null>(null);
@@ -48,8 +48,8 @@ function ScreeningConfirmation({proposal,draftKey,busy,error,onSubmit,onSkip,onP
   const resetPreview=()=>{setPreview(null);setPreviewError(null);};
   const chooseAgreement=(value:string)=>{
     if(locked||savingRef.current)return;
-    if(value==='confirm'){void save(payload({},null));return;}
-    setMode('correct');setEditing(null);resetPreview();
+    setMode(value === 'confirm' ? 'confirm' : 'correct');
+    setEditing(null);resetPreview();
   };
   const recalculate=async()=>{
     if(!correctionReady||locked||savingRef.current||previewingRef.current)return;
@@ -64,15 +64,16 @@ function ScreeningConfirmation({proposal,draftKey,busy,error,onSubmit,onSkip,onP
   };
   const submit=(event:FormEvent)=>{
     event.preventDefault();
+    if(mode==='confirm'&&!locked)void save(payload({},null));
     if(mode==='correct'&&correctionReady&&!locked&&currentPreview)void save(correctedPayload);
   };
-  return <TaskForm className="task-renderer-form closing-confirmation-form" onSubmit={submit}>
-    <TaskQuestion number="1" question={proposal.question} context={proposal.statement?{text:proposal.statement}:null}>
+  return <TaskForm className="task-renderer-form" progressive stages={["Confirmação do encerramento","Correção"]} dynamicStages submitOnFinalEnter onSubmit={submit}>
+    <TaskQuestion number="1" stage="Confirmação do encerramento" question={proposal.question} context={proposal.statement?{text:proposal.statement}:null}>
       <OptionGroup name="screening-confirmation" value={mode} disabled={locked}
-        options={[{value:'confirm',label:'Sim'},{value:'correct',label:'Não'}]}
+        options={[{value:'confirm',label:'Sim',description:'Confirmo o encerramento por vitória'},{value:'correct',label:'Não',description:'Há uma informação incorreta'}]}
         onChange={chooseAgreement}/>
     </TaskQuestion>
-    {mode==='correct'&&<TaskQuestion number="2" question={active?active.label:'Qual informação está incorreta?'}>
+    {mode==='correct'&&<TaskQuestion number="2" stage="Correção" question={active?active.label:'Qual informação está incorreta?'}>
       {!active?<OptionGroup name="screening-correction-field" value={null} disabled={locked}
         options={fields.filter(field=>!(field.key in corrections)).map(field=>({value:field.key,label:field.label}))}
         onChange={value=>{setEditing(value);resetPreview();}}/>:<>
@@ -93,13 +94,13 @@ function ScreeningConfirmation({proposal,draftKey,busy,error,onSubmit,onSkip,onP
       <h3>Classificação recalculada</h3><p>{currentPreview.conclusion}</p>
     </section>}
     {(error||previewError)&&<p className="task-renderer-error" role="alert">{error||previewError}</p>}
-    <TaskActionBar busy={locked} showSubmit={mode==='correct'&&Boolean(currentPreview)} ready={correctionReady&&Boolean(currentPreview)} submitLabel="Confirmar e próximo" onSkip={()=>void onSkip()}/>
+    <TaskActionBar busy={locked} showSubmit={mode==='confirm'||Boolean(currentPreview)} ready={mode==='confirm'||(correctionReady&&Boolean(currentPreview))} submitLabel={mode==='confirm'?'Próximo':'Confirmar e próximo'} onSkip={()=>void onSkip()}/>
   </TaskForm>;
 }
 
 export function ClosingTaskV8(props:Props) {
   if(props.proposal?.screening)return <ScreeningConfirmation key={props.proposal.id} {...props} proposal={props.proposal}/>;
-  return <ClosingTaskV8Form {...props} proposal={null}/>;
+  return <p role="status">Este prazo está sem proposta de encerramento por vitória.</p>;
 }
 
 function ClosingTaskV8Form({draftKey,busy,error,onSubmit,onSkip,onPreview,onTelemetry,proposal,judicialReview}:Props) {
