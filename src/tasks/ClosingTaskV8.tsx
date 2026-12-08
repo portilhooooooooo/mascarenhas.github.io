@@ -19,82 +19,39 @@ const binary = [['true','Sim'],['false','Não'],['','Inconclusivo']];
 const costs = [['paid','Sim'],['pending','Não'],['not_applicable','Não há custas pendentes']];
 const satisfaction = [['full','Integral'],['partial','Parcial'],['none','Não'],['','Inconclusivo']];
 const reasons = [['pagamento_pendente','Pagamento pendente'],['obrigacao_fazer_pendente','Obrigação de fazer pendente'],['prazo_pendente','Prazo pendente'],['bloqueio_pendente','Bloqueio pendente'],['recurso_pendente','Recurso pendente'],['acordo_pendente','Acordo pendente'],['ausencia_decisao_definitiva','Ausência de decisão definitiva'],['outra_pendencia','Outra pendência']];
-function ScreeningConfirmation({proposal,draftKey,busy,error,onSubmit,onSkip,onPreview,onTelemetry}: Pick<Props,'draftKey'|'busy'|'error'|'onSubmit'|'onSkip'|'onPreview'|'onTelemetry'> & {proposal:ClosingProposal}) {
+function ScreeningConfirmation({proposal,draftKey,busy,error,onSubmit,onSkip,onTelemetry}: Pick<Props,'draftKey'|'busy'|'error'|'onSubmit'|'onSkip'|'onPreview'|'onTelemetry'> & {proposal:ClosingProposal}) {
   const [mode,setMode]=useQaField<'confirm'|'correct'|null>(draftKey,`closing.confirmation.${proposal.id}.mode`,null);
-  const [corrections,setCorrections]=useQaField<Record<string,string>>(draftKey,`closing.confirmation.${proposal.id}.corrections`,{});
   const [detail,setDetail]=useQaField<string>(draftKey,`closing.confirmation.${proposal.id}.detail`,'');
-  const [editing,setEditing]=useState<string|null>(null);
-  const [preview,setPreview]=useState<{key:string;result:Preview}|null>(null);
-  const [previewing,setPreviewing]=useState(false);
-  const [previewError,setPreviewError]=useState<string|null>(null);
   const savingRef=useRef(false);
-  const previewingRef=useRef(false);
-  const fields=proposal.screening?.fields ?? [];
-  const active=fields.find(field=>field.key===editing);
-  const correctionReady=Object.keys(corrections).length>0&&!active&&(!corrections.other||detail.trim().length>=6);
+  const justification=detail.trim();
+  const correctionReady=justification.length>=6&&justification.length<=2000;
   const payload=(changes:Record<string,string>, explanation:string|null):ScreeningSubmission=>({
     workflow_version:8,proposal_id:proposal.id,screening_confirmation:{corrections:changes,detail:explanation},
   });
-  const correctedPayload=payload(corrections,corrections.other?detail.trim():null);
-  const previewKey=JSON.stringify(correctedPayload);
-  const currentPreview=preview?.key===previewKey?preview.result:null;
-  const locked=busy||previewing;
   useEffect(()=>{onTelemetry?.('question_viewed','preclassification');},[proposal.id,onTelemetry]);
-  const save=async (draft:ScreeningSubmission)=>{
-    if(savingRef.current||previewingRef.current||busy)return;
-    savingRef.current=true;
-    try{await onSubmit(draft);}finally{savingRef.current=false;}
-  };
-  const resetPreview=()=>{setPreview(null);setPreviewError(null);};
-  const chooseAgreement=(value:string)=>{
-    if(locked||savingRef.current)return;
-    setMode(value === 'confirm' ? 'confirm' : 'correct');
-    setEditing(null);resetPreview();
-  };
-  const recalculate=async()=>{
-    if(!correctionReady||locked||savingRef.current||previewingRef.current)return;
-    previewingRef.current=true;setPreviewing(true);resetPreview();
-    try{
-      const result=await onPreview(correctedPayload);
-      if(!result||typeof result.conclusion!=='string'||!['apto','nao_apto','necessita_validacao'].includes(result.decision))
-        throw new Error('A API não retornou uma classificação recalculada.');
-      setPreview({key:previewKey,result});
-    }catch(cause:any){setPreviewError(cause?.message||'Não foi possível recalcular a classificação.');}
-    finally{previewingRef.current=false;setPreviewing(false);}
-  };
   const submit=(event:FormEvent)=>{
     event.preventDefault();
-    if(mode==='confirm'&&!locked)void save(payload({},null));
-    if(mode==='correct'&&correctionReady&&!locked&&currentPreview)void save(correctedPayload);
+    if (busy || savingRef.current || !mode || (mode==='correct' && !correctionReady)) return;
+    savingRef.current=true;
+    const submission=mode==='confirm'?payload({},null):payload({other:'other'},justification);
+    void Promise.resolve().then(()=>onSubmit(submission)).finally(()=>{savingRef.current=false;});
   };
-  return <TaskForm className="task-renderer-form" progressive stages={["Confirmação do encerramento","Correção"]} dynamicStages submitOnFinalEnter onSubmit={submit}>
+  return <TaskForm className="task-renderer-form" progressive stages={["Confirmação do encerramento","Justificativa"]} dynamicStages submitOnFinalEnter onSubmit={submit}>
     <TaskQuestion number="1" stage="Confirmação do encerramento" question={proposal.question} context={proposal.statement?{text:proposal.statement}:null}>
-      <OptionGroup name="screening-confirmation" value={mode} disabled={locked}
+      <OptionGroup name="screening-confirmation" value={mode} disabled={busy}
         options={[{value:'confirm',label:'Sim',description:'Confirmo o encerramento por vitória'},{value:'correct',label:'Não',description:'Há uma informação incorreta'}]}
-        onChange={chooseAgreement}/>
+        onChange={value=>setMode(value==='confirm'?'confirm':'correct')}/>
     </TaskQuestion>
-    {mode==='correct'&&<TaskQuestion number="2" stage="Correção" question={active?active.label:'Qual informação está incorreta?'}>
-      {!active?<OptionGroup name="screening-correction-field" value={null} disabled={locked}
-        options={fields.filter(field=>!(field.key in corrections)).map(field=>({value:field.key,label:field.label}))}
-        onChange={value=>{setEditing(value);resetPreview();}}/>:<>
-        <OptionGroup name="screening-correction-value" value={corrections[active.key]??null} disabled={locked}
-          options={active.options} onChange={value=>{setCorrections(prev=>({...prev,[active.key]:value}));setEditing(null);resetPreview();}}/>
-        <button className="secondary-button" type="button" disabled={locked} onClick={()=>setEditing(null)}>Voltar</button>
-      </>}
-      {Object.entries(corrections).map(([key,value])=>{
-        const field=fields.find(item=>item.key===key);
-        return <div className="closing-confirmation-correction" key={key}><span>{field?.label}: {field?.options.find(option=>option.value===value)?.label}</span>
-          <button className="secondary-button" type="button" disabled={locked} onClick={()=>{setCorrections(prev=>{const next={...prev};delete next[key];return next;});resetPreview();}}>Remover</button></div>;
-      })}
-      {corrections.other&&<label className="task-text-field"><span>Qual é o impedimento?</span>
-        <textarea value={detail} disabled={locked} maxLength={2000} rows={3} onChange={event=>{setDetail(event.target.value);resetPreview();}}/></label>}
-      {!currentPreview&&<button type="button" className="secondary-button" disabled={!correctionReady||locked} onClick={()=>void recalculate()}>{previewing?'Recalculando…':'Recalcular classificação'}</button>}
+    {mode==='correct'&&<TaskQuestion number="2" stage="Justificativa" question="Por que você discorda do encerramento por vitória?">
+      <label className="task-text-field">
+        <span>Justificativa</span>
+        <textarea value={detail} disabled={busy} required minLength={6} maxLength={2000} rows={4}
+          onChange={event=>setDetail(event.target.value)}/>
+      </label>
     </TaskQuestion>}
-    {currentPreview&&<section className="closing-confirmation-result" role="status">
-      <h3>Classificação recalculada</h3><p>{currentPreview.conclusion}</p>
-    </section>}
-    {(error||previewError)&&<p className="task-renderer-error" role="alert">{error||previewError}</p>}
-    <TaskActionBar busy={locked} showSubmit={mode==='confirm'||Boolean(currentPreview)} ready={mode==='confirm'||(correctionReady&&Boolean(currentPreview))} submitLabel={mode==='confirm'?'Próximo':'Confirmar e próximo'} onSkip={()=>void onSkip()}/>
+    {error&&<p className="task-renderer-error" role="alert">{error}</p>}
+    <TaskActionBar busy={busy} showSubmit={mode!==null} ready={mode==='confirm'||correctionReady}
+      submitLabel={mode==='confirm'?'Próximo':'Salvar e próximo'} onSkip={()=>void onSkip()}/>
   </TaskForm>;
 }
 
