@@ -20,13 +20,14 @@ const cssRules = styles.replace(/\/\*[\s\S]*?\*\//g, '');
 // One loading screen for both flows: vector mark, institutional sans, copper sweep and status.
 assert.match(storyboard, /mba-loading-mark[\s\S]*<svg viewBox="2 2 86 49" fill="#B97A58"/);
 assert.doesNotMatch(storyboard, /favicon-copper\.svg|data:image|<image\b/);
-assert.match(cssRules, /\.mba-loading-mark\s*\{[^}]*width:clamp\(144px,15vw,192px\)/);
-assert.match(cssRules, /\.mba-loading-brand\s*\{[^}]*margin-top:12px/);
+assert.match(cssRules, /\.mba-loading-mark\s*\{[^}]*width:56px/);
+assert.match(cssRules, /\.mba-loading-brand\s*\{[^}]*position:absolute;top:28px/);
 assert.match(cssRules, /\.mba-loading-brand strong\s*\{[^}]*font-family:"Instrument Sans",Inter/);
 assert.match(storyboard, /Mascarenhas Barbosa/);
 assert.match(storyboard, /<small>BACKOFFICE<\/small>/);
 assert.doesNotMatch(storyboard, /CENTRAL DE PRODUTOS/);
-assert.match(storyboard, /mba-loading-track/);
+assert.doesNotMatch(storyboard, /mba-loading-track/);
+assert.match(cssRules, /\.mba-loading-mark path:nth-child\(3\) \{animation-delay:\.4s;\}/);
 for (const text of ['Validando seu acesso', 'Preparando seu espaço', 'Trocando de carteira', 'Carregando os dados da carteira']) {
   assert.ok(storyboard.includes(text), `Missing status: ${text}`);
 }
