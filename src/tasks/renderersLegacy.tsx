@@ -31,7 +31,7 @@ function usePhaseTelemetry(api: ApiRequest, processId: string) {
 }
 
 const LIMINAR_STAGES = ['Pedido de tutela', 'Decisão judicial', 'Resultado da análise'] as const;
-const PAYMENT_STAGES = ['Situação do pagamento', 'Comprovante', 'Pendências', 'Bloqueio'] as const;
+const PAYMENT_STAGES = ['Situação do pagamento', 'Justificativa', 'Comprovante', 'Pendências', 'Bloqueio'] as const;
 
 export function LiminarRenderer({ api, task, process, draftKey = '', onCompleted, onSkipped }: BaseRendererProps) {
   const [requested, setRequested] = useQaField<string | null>(draftKey, 'liminar.requested', null);
@@ -123,7 +123,9 @@ export function PaymentRenderer({ api, process, draftKey = '', onCompleted, onSk
   const [manualUnpaidStatus, setUnpaidStatus] = useQaField<string | null>(draftKey, 'payment.unpaidStatus', null);
   const unpaidStatus = preclassifiedRefusal ? 'negado_banco' : manualUnpaidStatus;
   const [requestedAgain, setRequestedAgain] = useQaField<string | null>(draftKey, 'payment.requestedAgain', null);
+  const [nonpaymentReason, setNonpaymentReason] = useQaField(draftKey, 'payment.nonpaymentReason', '');
   const [hadBlock, setHadBlock] = useQaField<string | null>(draftKey, 'payment.hadBlock', null);
+  const needsNonpaymentReason = paymentStatus === 'nao_pago' && (!preclassifiedRefusal || requestedAgain === 'false');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const onPhaseEntered = usePhaseTelemetry(api, process.id);
@@ -137,11 +139,13 @@ export function PaymentRenderer({ api, process, draftKey = '', onCompleted, onSk
     setManifestationReason('');
     setUnpaidStatus(null);
     setRequestedAgain(null);
+    setNonpaymentReason('');
   };
 
   const buildPayload = () => {
     if (!paymentStatus) throw new Error('Informe se o pagamento foi efetuado.');
     if (hadBlock === null) throw new Error('Informe se houve bloqueio.');
+    if (needsNonpaymentReason && (nonpaymentReason.trim().length < 6 || nonpaymentReason.trim().length > 2000)) throw new Error('Informe uma justificativa de 6 a 2000 caracteres.');
 
     const payload: Record<string, any> = {
       workflow_version: 2,
@@ -151,6 +155,7 @@ export function PaymentRenderer({ api, process, draftKey = '', onCompleted, onSk
       manifestation_reason: null,
       unpaid_status: null,
       requested_again: null,
+      nonpayment_reason: needsNonpaymentReason ? nonpaymentReason.trim() : null,
       had_block: hadBlock === 'true',
       resolved_status: paymentStatus === 'pago' ? 'liquidado' : 'pagamento_recusado',
       liquidated_result: null,
@@ -231,7 +236,7 @@ export function PaymentRenderer({ api, process, draftKey = '', onCompleted, onSk
   const analysisReady = (() => { try { buildPayload(); return true; } catch { return false; } })();
 
   return (
-    <TaskForm className="task-renderer-form" progressive stages={PAYMENT_STAGES} dynamicStages draftKey={draftKey} onSubmit={submit} onPhaseEntered={onPhaseEntered}>
+    <TaskForm className="task-renderer-form" progressive stages={preclassifiedRefusal ? ['Pendências', 'Justificativa', 'Bloqueio'] : PAYMENT_STAGES} dynamicStages draftKey={draftKey} onSubmit={submit} onPhaseEntered={onPhaseEntered}>
       {!preclassifiedRefusal ? <TaskQuestion number="1" stage="Situação do pagamento" question={context ? 'Você confirma o pagamento desse processo?' : 'O pagamento foi efetivado?'} context={context}>
 
         <OptionGroup name="payment-status" value={paymentStatus} onChange={choosePaymentStatus} disabled={busy} options={[
@@ -239,6 +244,15 @@ export function PaymentRenderer({ api, process, draftKey = '', onCompleted, onSk
           { value: 'nao_pago', label: 'Não', description: 'Pagamento ainda não efetivado' },
         ]} />
       </TaskQuestion> : null}
+
+      {!preclassifiedRefusal && paymentStatus === 'nao_pago' ? (
+        <TaskQuestion number="2" stage="Justificativa" question="Por que o pagamento não foi efetuado?">
+          <label className="task-text-field">
+            <span>Justificativa</span>
+            <textarea value={nonpaymentReason} disabled={busy} required minLength={6} maxLength={2000} rows={4} onChange={event => setNonpaymentReason(event.target.value)} />
+          </label>
+        </TaskQuestion>
+      ) : null}
 
       {paymentStatus === 'pago' ? (
         <TaskQuestion number="2" stage="Comprovante" question="Você localizou o comprovante?">
@@ -269,7 +283,7 @@ export function PaymentRenderer({ api, process, draftKey = '', onCompleted, onSk
       ) : null}
 
       {!preclassifiedRefusal && paymentStatus === 'nao_pago' ? (
-        <TaskQuestion number="2" stage="Pendências" question="Em que situação está o pagamento?">
+        <TaskQuestion number="3" stage="Pendências" question="Em que situação está o pagamento?">
           <OptionGroup name="unpaid-status" value={unpaidStatus} onChange={value => { setUnpaidStatus(value); setRequestedAgain(null); }} disabled={busy} options={[
             { value: 'em_aprovacao', label: 'Em aprovação', description: 'Aguardando análise do banco' },
             { value: 'erro_emissao', label: 'Erro na emissão', description: 'Falha na geração do pagamento' },
@@ -279,15 +293,24 @@ export function PaymentRenderer({ api, process, draftKey = '', onCompleted, onSk
       ) : null}
 
       {paymentStatus === 'nao_pago' && (unpaidStatus === 'erro_emissao' || unpaidStatus === 'negado_banco') ? (
-        <TaskQuestion number={preclassifiedRefusal ? '1' : '3'} stage="Pendências" question={preclassifiedRefusal ? 'A nova solicitação de pagamento foi realizada?' : 'Já houve uma nova solicitação?'} context={preclassifiedRefusal ? context : undefined}>
-          <OptionGroup name="requested-again" value={requestedAgain} onChange={setRequestedAgain} disabled={busy} options={[
+        <TaskQuestion number={preclassifiedRefusal ? '1' : '4'} stage="Pendências" question={preclassifiedRefusal ? 'A nova solicitação de pagamento foi realizada?' : 'Já houve uma nova solicitação?'} context={preclassifiedRefusal ? context : undefined}>
+          <OptionGroup name="requested-again" value={requestedAgain} onChange={value => { setRequestedAgain(value); if (preclassifiedRefusal && value === 'true') setNonpaymentReason(''); }} disabled={busy} options={[
             { value: 'true', label: 'Sim', description: 'Pagamento solicitado novamente' },
             { value: 'false', label: 'Não', description: 'Não houve nova solicitação' },
           ]} />
         </TaskQuestion>
       ) : null}
 
-      <TaskQuestion number={preclassifiedRefusal ? '2' : paymentStatus === 'pago' && manifested === 'false' && paidReceipt === 'com_comprovante' ? '5' : paymentStatus === 'pago' && paidReceipt === 'com_comprovante' || paymentStatus === 'nao_pago' && (unpaidStatus === 'erro_emissao' || unpaidStatus === 'negado_banco') ? '4' : paymentStatus ? '3' : '2'} stage="Bloqueio" question="Houve bloqueio relacionado ao pagamento?">
+      {preclassifiedRefusal && requestedAgain === 'false' ? (
+        <TaskQuestion number="2" stage="Justificativa" question="Por que a nova solicitação de pagamento não foi realizada?">
+          <label className="task-text-field">
+            <span>Justificativa</span>
+            <textarea value={nonpaymentReason} disabled={busy} required minLength={6} maxLength={2000} rows={4} onChange={event => setNonpaymentReason(event.target.value)} />
+          </label>
+        </TaskQuestion>
+      ) : null}
+
+      <TaskQuestion number={preclassifiedRefusal ? (requestedAgain === 'false' ? '3' : '2') : paymentStatus === 'nao_pago' ? (unpaidStatus === 'erro_emissao' || unpaidStatus === 'negado_banco' ? '5' : '4') : paymentStatus === 'pago' && manifested === 'false' && paidReceipt === 'com_comprovante' ? '5' : paymentStatus === 'pago' && paidReceipt === 'com_comprovante' ? '4' : paymentStatus ? '3' : '2'} stage="Bloqueio" question="Houve bloqueio relacionado ao pagamento?">
         <OptionGroup name="had-block" value={hadBlock} onChange={setHadBlock} disabled={busy} options={[
           { value: 'true', label: 'Sim', description: 'Foi identificado bloqueio relacionado' },
           { value: 'false', label: 'Não', description: 'Não foi identificado bloqueio' },
