@@ -114,11 +114,14 @@ export function paymentContext(process: TaskProcess): QuestionContext | null {
 }
 
 export function PaymentRenderer({ api, process, draftKey = '', onCompleted, onSkipped }: BaseRendererProps) {
-  const [paymentStatus, setPaymentStatus] = useQaField<string | null>(draftKey, 'payment.paymentStatus', null);
+  const preclassifiedRefusal = process.source_metadata?.route_reason === 'cancelado_ou_recusado';
+  const [manualPaymentStatus, setPaymentStatus] = useQaField<string | null>(draftKey, 'payment.paymentStatus', null);
+  const paymentStatus = preclassifiedRefusal ? 'nao_pago' : manualPaymentStatus;
   const [paidReceipt, setPaidReceipt] = useQaField<string | null>(draftKey, 'payment.paidReceipt', null);
   const [manifested, setManifested] = useQaField<string | null>(draftKey, 'payment.manifested', null);
   const [manifestationReason, setManifestationReason] = useQaField(draftKey, 'payment.manifestationReason', '');
-  const [unpaidStatus, setUnpaidStatus] = useQaField<string | null>(draftKey, 'payment.unpaidStatus', null);
+  const [manualUnpaidStatus, setUnpaidStatus] = useQaField<string | null>(draftKey, 'payment.unpaidStatus', null);
+  const unpaidStatus = preclassifiedRefusal ? 'negado_banco' : manualUnpaidStatus;
   const [requestedAgain, setRequestedAgain] = useQaField<string | null>(draftKey, 'payment.requestedAgain', null);
   const [hadBlock, setHadBlock] = useQaField<string | null>(draftKey, 'payment.hadBlock', null);
   const [busy, setBusy] = useState(false);
@@ -221,19 +224,21 @@ export function PaymentRenderer({ api, process, draftKey = '', onCompleted, onSk
     }
   };
 
-  const context = paymentContext(process);
+  const context = preclassifiedRefusal
+    ? { text: 'Identificamos que o banco está solicitando que esse pagamento seja efetuado novamente.' }
+    : paymentContext(process);
 
   const analysisReady = (() => { try { buildPayload(); return true; } catch { return false; } })();
 
   return (
     <TaskForm className="task-renderer-form" progressive stages={PAYMENT_STAGES} dynamicStages draftKey={draftKey} onSubmit={submit} onPhaseEntered={onPhaseEntered}>
-      <TaskQuestion number="1" stage="Situação do pagamento" question={context ? 'Você confirma o pagamento desse processo?' : 'O pagamento foi efetivado?'} context={context}>
+      {!preclassifiedRefusal ? <TaskQuestion number="1" stage="Situação do pagamento" question={context ? 'Você confirma o pagamento desse processo?' : 'O pagamento foi efetivado?'} context={context}>
 
         <OptionGroup name="payment-status" value={paymentStatus} onChange={choosePaymentStatus} disabled={busy} options={[
           { value: 'pago', label: 'Sim', description: 'Pagamento efetivado' },
           { value: 'nao_pago', label: 'Não', description: 'Pagamento ainda não efetivado' },
         ]} />
-      </TaskQuestion>
+      </TaskQuestion> : null}
 
       {paymentStatus === 'pago' ? (
         <TaskQuestion number="2" stage="Comprovante" question="Você localizou o comprovante?">
@@ -263,7 +268,7 @@ export function PaymentRenderer({ api, process, draftKey = '', onCompleted, onSk
         </TaskQuestion>
       ) : null}
 
-      {paymentStatus === 'nao_pago' ? (
+      {!preclassifiedRefusal && paymentStatus === 'nao_pago' ? (
         <TaskQuestion number="2" stage="Pendências" question="Em que situação está o pagamento?">
           <OptionGroup name="unpaid-status" value={unpaidStatus} onChange={value => { setUnpaidStatus(value); setRequestedAgain(null); }} disabled={busy} options={[
             { value: 'em_aprovacao', label: 'Em aprovação', description: 'Aguardando análise do banco' },
@@ -274,7 +279,7 @@ export function PaymentRenderer({ api, process, draftKey = '', onCompleted, onSk
       ) : null}
 
       {paymentStatus === 'nao_pago' && (unpaidStatus === 'erro_emissao' || unpaidStatus === 'negado_banco') ? (
-        <TaskQuestion number="3" stage="Pendências" question="Já houve uma nova solicitação?">
+        <TaskQuestion number={preclassifiedRefusal ? '1' : '3'} stage="Pendências" question={preclassifiedRefusal ? 'A nova solicitação de pagamento foi realizada?' : 'Já houve uma nova solicitação?'} context={preclassifiedRefusal ? context : undefined}>
           <OptionGroup name="requested-again" value={requestedAgain} onChange={setRequestedAgain} disabled={busy} options={[
             { value: 'true', label: 'Sim', description: 'Pagamento solicitado novamente' },
             { value: 'false', label: 'Não', description: 'Não houve nova solicitação' },
@@ -282,7 +287,7 @@ export function PaymentRenderer({ api, process, draftKey = '', onCompleted, onSk
         </TaskQuestion>
       ) : null}
 
-      <TaskQuestion number={paymentStatus === 'pago' && manifested === 'false' && paidReceipt === 'com_comprovante' ? '5' : paymentStatus === 'pago' && paidReceipt === 'com_comprovante' || paymentStatus === 'nao_pago' && (unpaidStatus === 'erro_emissao' || unpaidStatus === 'negado_banco') ? '4' : paymentStatus ? '3' : '2'} stage="Bloqueio" question="Houve bloqueio relacionado ao pagamento?">
+      <TaskQuestion number={preclassifiedRefusal ? '2' : paymentStatus === 'pago' && manifested === 'false' && paidReceipt === 'com_comprovante' ? '5' : paymentStatus === 'pago' && paidReceipt === 'com_comprovante' || paymentStatus === 'nao_pago' && (unpaidStatus === 'erro_emissao' || unpaidStatus === 'negado_banco') ? '4' : paymentStatus ? '3' : '2'} stage="Bloqueio" question="Houve bloqueio relacionado ao pagamento?">
         <OptionGroup name="had-block" value={hadBlock} onChange={setHadBlock} disabled={busy} options={[
           { value: 'true', label: 'Sim', description: 'Foi identificado bloqueio relacionado' },
           { value: 'false', label: 'Não', description: 'Não foi identificado bloqueio' },
