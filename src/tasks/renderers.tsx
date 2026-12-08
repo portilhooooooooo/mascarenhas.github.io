@@ -5,7 +5,7 @@ import type { Task, TaskProcess } from './model';
 import { DefenseAnalysisFlow, type DefenseAnalysisDraft } from './DefenseAnalysisFlow';
 import { ClosingAnalysisFlow, type ClosingAnalysisDraft, type ClosingPrefill } from './ClosingAnalysisFlow';
 import type { ApiRequest } from './renderersLegacy';
-import { ClosingTaskV8, type ClosingTaskDraft } from './ClosingTaskV8';
+import { ClosingTaskV8, type ClosingTaskDraft, type ClosingProposal } from './ClosingTaskV8';
 import { clearQaDraft } from './qaDraft';
 import { useTaskTelemetry } from './taskTelemetry';
 
@@ -125,6 +125,20 @@ export function ClosingRenderer({ api, task, process, draftKey = '', onCompleted
   const [error, setError] = useState<string | null>(null);
   const v8 = process.workflow_version === 8;
   const telemetry=useTaskTelemetry(api,process.id,v8);
+  const [proposalState, setProposalState] = useState<{ processId: string; proposal: ClosingProposal | null } | null>(null);
+  useEffect(() => {
+    if (!v8) return;
+    let active = true;
+    void api(`/api/task-processes/${process.id}/encerramento-preview`, {
+      method: 'POST', body: JSON.stringify({ proposal: true }),
+    }).then(
+      (value: { proposal?: ClosingProposal }) => {
+        if (active) setProposalState({ processId: process.id, proposal: value.proposal ?? null });
+      },
+      () => { if (active) setProposalState({ processId: process.id, proposal: null }); },
+    );
+    return () => { active = false; };
+  }, [api, process.id, v8]);
   const classifierClassification = v8 ? null : closingClassifierClassification(process);
   const [closingPrefill, setClosingPrefill] = useState<{ processId: string; values: ClosingPrefill } | null>(null);
   useEffect(() => {
@@ -186,7 +200,8 @@ export function ClosingRenderer({ api, task, process, draftKey = '', onCompleted
   };
 
   const previewClosing = useCallback(async (draft: ClosingTaskDraft) => api(`/api/task-processes/${process.id}/encerramento-preview`, {method:'POST',body:JSON.stringify(draft)}),[api,process.id]);
-  if(v8) return <ClosingTaskV8 onTelemetry={telemetry?.record} onPreview={previewClosing} draftKey={draftKey} busy={busy} error={error} onSubmit={submit} onSkip={skip}/>;
+  if (v8 && proposalState?.processId !== process.id) return <p role="status">Consultando os dados do processo…</p>;
+  if(v8) return <ClosingTaskV8 key={process.id} proposal={proposalState?.proposal} onTelemetry={telemetry?.record} onPreview={previewClosing} draftKey={draftKey} busy={busy} error={error} onSubmit={submit} onSkip={skip}/>;
   return <ClosingAnalysisFlow
     cnj={process.case_number || 'Processo sem número'}
     draftKey={draftKey}

@@ -7,22 +7,42 @@ import type { TelemetryRecord } from './taskTelemetry';
 type Value = string | boolean | null | string[];
 const fields = ['sentence_outcome','had_appeal','appellant','appeal_outcome','appeal_effect','merits_outcome','reform_scope','dmt','dmo','obf','legal_costs','attorney_fees','costs_status','fees_status','transit_confirmed','final_judgment_on','execution_requested','execution_status','obligation_satisfied','payment_required','payment_status','payment_receipt','payment_nature','task_full_payment','classification','eligible','conclusion','reason'] as const;
 type Field = typeof fields[number];
-export type ClosingTaskDraft = Record<Field, Value> & {workflow_version:8;capture_contract:"judicial.semantic.v2";suspension_stage?:"before_appeal"|"before_transit";classification_agreed?:boolean;classification_disagreement_reason?:string|null};
+export type ClosingTaskDraft = Record<Field, Value> & {workflow_version:8;capture_contract:"judicial.semantic.v2";suspension_stage?:"before_appeal"|"before_transit";classification_agreed?:boolean;classification_disagreement_reason?:string|null;proposal_id?:string};
 type Preview = {classification:string;classification_label:string;decision:string;conclusion:string;suggested_reopen_at:string|null};
-type Props = {onTelemetry?:TelemetryRecord;onPreview:(draft:ClosingTaskDraft)=>Promise<Preview>;draftKey:string;busy:boolean;error:string|null;onSubmit:(draft:ClosingTaskDraft)=>void|Promise<void>;onSkip:()=>void|Promise<void>};
+export type ClosingProposal = { id: string; question: string; answers: Partial<Record<Field, Value>>; draft: ClosingTaskDraft };
+type Props = {proposal?: ClosingProposal | null;onTelemetry?:TelemetryRecord;onPreview:(draft:ClosingTaskDraft)=>Promise<Preview>;draftKey:string;busy:boolean;error:string|null;onSubmit:(draft:ClosingTaskDraft)=>void|Promise<void>;onSkip:()=>void|Promise<void>};
 const merit = [['upheld','Procedente'],['partial','Parcialmente procedente'],['dismissed_on_merits','Improcedente'],['extinguished_without_merits','Extinção sem mérito']];
 const binary = [['true','Sim'],['false','Não'],['','Inconclusivo']];
 const costs = [['paid','Sim'],['pending','Não'],['not_applicable','Não há custas pendentes']];
 const satisfaction = [['full','Integral'],['partial','Parcial'],['none','Não'],['','Inconclusivo']];
 const reasons = [['pagamento_pendente','Pagamento pendente'],['obrigacao_fazer_pendente','Obrigação de fazer pendente'],['prazo_pendente','Prazo pendente'],['bloqueio_pendente','Bloqueio pendente'],['recurso_pendente','Recurso pendente'],['acordo_pendente','Acordo pendente'],['ausencia_decisao_definitiva','Ausência de decisão definitiva'],['outra_pendencia','Outra pendência']];
-export function ClosingTaskV8({draftKey,busy,error,onSubmit,onSkip,onPreview,onTelemetry}:Props) {
+export function ClosingTaskV8({draftKey,busy,error,onSubmit,onSkip,onPreview,onTelemetry,proposal}:Props) {
   const [answers,setAnswers]=useQaField<Partial<Record<Field,Value>>>(draftKey,'closing.v8.semantic.answers',{});
+  const [correction, setCorrection] = useQaField<{ id: string; field: Field } | null>(draftKey, 'closing.proposal.correction', null);
+  const [selectingCorrection, setSelectingCorrection] = useState(false);
+  const currentCorrection = correction?.id === proposal?.id ? correction : null;
+  const correctionFields: { field: Field; label: string }[] = [
+    { field: 'sentence_outcome', label: 'Resultado da sentença' },
+    { field: 'had_appeal', label: 'Interposição de recurso' },
+    { field: 'transit_confirmed', label: 'Prazo recursal ou trânsito em julgado' },
+    { field: 'final_judgment_on', label: 'Data do trânsito em julgado' },
+  ];
+  const startCorrection = (field: Field) => {
+    if (!proposal) return;
+    const initial = { ...proposal.answers };
+    delete initial[field];
+    setAnswers(initial);
+    setCorrection({ id: proposal.id, field });
+  };
+  const showField = (field: Field) =>
+    !currentCorrection || field === currentCorrection.field
+    || !proposal?.answers || !(field in proposal.answers) || !(field in answers);
   const set=(field:Field,value:Value)=>setAnswers(prev=>{
     const next={...prev,[field]:value};
     if(prev[field]!==value&&['sentence_outcome','had_appeal','appeal_outcome','appeal_effect','reform_scope'].includes(field)){
       delete next.merits_outcome;
       if(field==='had_appeal'){delete next.appellant;delete next.appeal_outcome;delete next.appeal_effect;delete next.reform_scope;}
-      if(['sentence_outcome','had_appeal','appeal_outcome','appeal_effect'].includes(field)){delete next.transit_confirmed;delete next.final_judgment_on;}
+      if((!currentCorrection||field!=='sentence_outcome')&&['sentence_outcome','had_appeal','appeal_outcome','appeal_effect'].includes(field)){delete next.transit_confirmed;delete next.final_judgment_on;}
       if(field==='appeal_outcome'){delete next.appeal_effect;delete next.reform_scope;}
       if(field==='appeal_effect')delete next.reform_scope;
     }
@@ -41,12 +61,12 @@ export function ClosingTaskV8({draftKey,busy,error,onSubmit,onSkip,onPreview,onT
   const UNKNOWN='__unknown';
   let number=0;
   const choice=(stage:Stage,field:Field,question:string,options:string[][],bool=false)=>
-    <TaskQuestion key={field} number={String(++number)} stage={stage} question={question}>
+    showField(field) ? <TaskQuestion key={field} number={String(++number)} stage={stage} question={question}>
       <OptionGroup name={field} disabled={busy}
         value={selected(field)?(val(field)===null?UNKNOWN:String(val(field))):null}
         options={options.map(([value,label])=>({value:value||UNKNOWN,label}))}
         onChange={value=>set(field,value===UNKNOWN?null:bool&&value!=='process_suspended'?value==='true':value)}/>
-    </TaskQuestion>;
+    </TaskQuestion> : null;
   const yes=(stage:Stage,field:Field,question:string)=>choice(stage,field,question,binary.filter(([value])=>value!==''),true);
   const multi=(stage:Stage,field:Field,question:string,options:string[][])=>{
     const values=Array.isArray(val(field))?val(field) as string[]:[];
@@ -127,7 +147,7 @@ export function ClosingTaskV8({draftKey,busy,error,onSubmit,onSkip,onPreview,onT
     result.classification=null;result.eligible=null;result.reason=null;result.conclusion=null;
     return {...result,...(suspendedBeforeAppeal?{suspension_stage:"before_appeal" as const}:suspendedBeforeTransit?{suspension_stage:"before_transit" as const}:{}),workflow_version:8 as const,capture_contract:"judicial.semantic.v2" as const};
   };
-  const signature=factsReady?JSON.stringify(buildPayload()):'';
+  const signature=factsReady&&(!proposal||currentCorrection)?JSON.stringify(buildPayload()):'';
   const [preview,setPreview]=useState<{signature:string;data:Preview}|null>(null);
   const [previewError,setPreviewError]=useState('');
   const [retry,setRetry]=useState(0);
@@ -149,8 +169,28 @@ export function ClosingTaskV8({draftKey,busy,error,onSubmit,onSkip,onPreview,onT
     for(const field of ['appellant','appeal_outcome','appeal_effect','reform_scope','merits_outcome','dmt','dmo','obf','final_judgment_on','costs_status','execution_requested','execution_status','task_full_payment'] as Field[]){
       if(!required.includes(field))onTelemetry?.('question_skipped',field);
     }
-    void onSubmit({...buildPayload(),classification_agreed:confirmation.agreed,classification_disagreement_reason:confirmation.agreed?null:confirmation.reason.trim()});
+    void onSubmit({...buildPayload(),...(currentCorrection?{proposal_id:currentCorrection.id}:{}),classification_agreed:confirmation.agreed,classification_disagreement_reason:confirmation.agreed?null:confirmation.reason.trim()});
   };
+  if (proposal && !currentCorrection) {
+    return <TaskForm className="closing-flow closing-v8" onSubmit={event => {
+      event.preventDefault();
+      if (busy || selectingCorrection) return;
+      void onSubmit({ ...proposal.draft, proposal_id: proposal.id, classification_agreed: true, classification_disagreement_reason: null });
+    }}>
+      <TaskQuestion number="1" question={proposal.question}>
+        {!selectingCorrection && <button className="task-option-card" type="button" disabled={busy} onClick={() => setSelectingCorrection(true)}>Não, corrigir um dado</button>}
+        {selectingCorrection && <>
+          <p>Qual informação precisa ser corrigida?</p>
+          <OptionGroup name="closing-correction" value={null} disabled={busy}
+            options={correctionFields.map(({field,label}) => ({value:field,label}))}
+            onChange={field => startCorrection(field as Field)}/>
+          <button type="button" onClick={() => setSelectingCorrection(false)}>Voltar</button>
+        </>}
+      </TaskQuestion>
+      {error && <p role="alert">{error}</p>}
+      <TaskActionBar busy={busy} ready={!selectingCorrection} submitLabel="Sim, confirmar" onSkip={() => void onSkip()}/>
+    </TaskForm>;
+  }
   return <TaskForm className="closing-flow closing-v8" progressive draftKey={draftKey} stages={stages} dynamicStages onTelemetry={onTelemetry} onSubmit={submit}>
     {choice('Sentença','sentence_outcome','Qual foi o resultado da sentença?',merit)}
     {choice('Acórdão','had_appeal','Houve interposição de recurso?',binary.filter(([value])=>value!==''),true)}
@@ -163,7 +203,7 @@ export function ClosingTaskV8({draftKey,busy,error,onSubmit,onSkip,onPreview,onT
     {adverse&&yes('Condenações e custas','dmo','Há condenação vigente em danos morais (DMO)?')}
     {adverse&&yes('Condenações e custas','obf','Há obrigação de fazer com impacto financeiro ao banco?')}
     {!terminalInapt&&choice('Trânsito em julgado','transit_confirmed','O trânsito em julgado foi confirmado?',[['true','Sim'],['false','Não'],['process_suspended','Processo suspenso']],true)}
-    {!terminalInapt&&val('transit_confirmed')===true&&<TaskQuestion key="final_judgment_on" number={String(++number)} stage="Trânsito em julgado" question="Qual é a data do trânsito em julgado?">
+    {!terminalInapt&&val('transit_confirmed')===true&&showField('final_judgment_on')&&<TaskQuestion key="final_judgment_on" number={String(++number)} stage="Trânsito em julgado" question="Qual é a data do trânsito em julgado?">
       <div className="closing-v8-date" data-qa-answered={selected('final_judgment_on')}>
         <label className="closing-date-answer"><span>Data</span><input type="date" disabled={busy} value={String(val('final_judgment_on')??'')} onChange={e=>{if(e.target.value)set('final_judgment_on',e.target.value);else setAnswers(prev=>{const next={...prev};delete next.final_judgment_on;return next;});}}/></label>
         <OptionGroup name="transit_date_unknown" disabled={busy} value={selected('final_judgment_on')&&val('final_judgment_on')===null?UNKNOWN:null} onChange={()=>set('final_judgment_on',null)} options={[{value:UNKNOWN,label:'Data não localizada'}]}/>
