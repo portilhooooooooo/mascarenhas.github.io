@@ -5,6 +5,12 @@ import { taskTypeLabel, type Task, type TaskProcess } from './model';
 import './taskExecution.css';
 
 export function TaskBrief({ task, process }: { task: Task; process: TaskProcess }) {
+  const meta = process.source_metadata || {};
+  const acp = meta.acp_provision;
+  if (task.type === 'comprovante_pagamento' && acp && typeof acp === 'object' && acp.identifier) {
+    const amount = acp.amount == null || acp.amount === '' ? null : Number(acp.amount);
+    return <section className="execution-brief" aria-label="Provisão ACP"><div><small>PROVISÃO EM ANÁLISE</small><h3>{String(acp.status || 'Situação consultada')}</h3><dl><div><dt>Identificador</dt><dd>{String(acp.identifier)}</dd></div>{acp.folder ? <div><dt>Pasta</dt><dd>{String(acp.folder)}</dd></div> : null}{amount !== null && Number.isFinite(amount) ? <div><dt>Valor</dt><dd>{amount.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</dd></div> : null}</dl></div><div className="execution-brief-evidence"><small>RESULTADO DA AUTOMAÇÃO</small><p>{acp.route === 'liquidado_com_comprovante' ? 'Pagamento liquidado, com comprovante e valor validados.' : 'Pagamento cancelado ou recusado.'} Responda exclusivamente sobre esta provisão; outras provisões do processo são tratadas separadamente.</p>{acp.receipt_filename ? <p>Comprovante: {String(acp.receipt_filename)}</p> : null}</div></section>;
+  }
   return task.type !== 'comprovante_pagamento' && process.folder ? <section className="execution-brief" aria-label="Dados do processo"><dl><div><dt>Pasta</dt><dd>{process.folder}</dd></div></dl></section> : null;
 }
 

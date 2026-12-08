@@ -39,6 +39,7 @@ export interface TaskProcess {
   folder?: string | null;
   initial_status?: string | null;
   provision_amount?: number | string | null;
+  source_metadata?: Record<string, any> | null;
   indicio?: string | null;
   indication?: string | null;
   indication_label?: string | null;
