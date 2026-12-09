@@ -10,58 +10,123 @@ type Field = typeof fields[number];
 export type ClosingTaskDraft = Record<Field, Value> & {workflow_version:8;capture_contract:"judicial.semantic.v2";suspension_stage?:"before_appeal"|"before_transit";classification_agreed?:boolean;classification_disagreement_reason?:string|null;proposal_id?:string};
 type Preview = {classification:string;classification_label:string;decision:string;conclusion:string;suggested_reopen_at:string|null};
 type ScreeningField = { key: string; label: string; options: { value: string; label: string }[] };
-export type ScreeningSubmission = {workflow_version:8;proposal_id:string;screening_confirmation:{corrections:Record<string,string>;detail:string|null}};
+type TransitAnswer = {status:'confirmed'|'not_confirmed'|'suspended';final_judgment_on:string|null};
+type DisagreementStage = 'sentence'|'appeal'|'transit'|'execution';
+type Agreement = {corrections:Record<string,never>;detail:null;transit?:TransitAnswer};
+type OtherImpediment = {corrections:{other:"other"};detail:string};
+type StageDisagreement = {disagreement_stages:DisagreementStage[];answers:Record<string,Value>;result_agreed:boolean|null;detail:string|null};
+export type ScreeningSubmission = {workflow_version:8;proposal_id:string;screening_confirmation:Agreement|StageDisagreement|OtherImpediment};
 export type ClosingProposal = { id: string; statement?: string; question: string; answers: Partial<Record<Field, Value>>; draft: ClosingTaskDraft;
-  screening?: {reason:string;deadline:string|null;fields:ScreeningField[]} };
-type Props = {judicialReview?: string | null;proposal?: ClosingProposal | null;onTelemetry?:TelemetryRecord;onPreview:(draft:ClosingTaskDraft|ScreeningSubmission)=>Promise<Preview>;draftKey:string;busy:boolean;error:string|null;onSubmit:(draft:ClosingTaskDraft|ScreeningSubmission)=>void|Promise<void>;onSkip:()=>void|Promise<void>};
+  screening?: {reason:string;deadline:string|null;fields:ScreeningField[];transit_required?:boolean;classifier_facts?:Partial<Record<Field,Value>>;
+    disagreement_stages?:{value:DisagreementStage;label:string}[]} };
+// Same grouping as the backend: undisputed classifier facts stay locked.
+const STAGE_FIELDS:Record<DisagreementStage,Field[]>={
+  sentence:['sentence_outcome'],
+  appeal:['had_appeal','appellant','appeal_outcome','appeal_effect','reform_scope','merits_outcome','dmt','dmo','obf'],
+  transit:['transit_confirmed','final_judgment_on'],
+  execution:['costs_status','execution_requested','execution_status','task_full_payment'],
+};
+const DEFAULT_STAGES:{value:DisagreementStage;label:string}[]=[{value:'sentence',label:'Sentença'},{value:'appeal',label:'Recurso'},{value:'transit',label:'Trânsito em julgado'},{value:'execution',label:'Execução'}];
+type Disagreement={proposalId:string;stages:DisagreementStage[];facts:Partial<Record<Field,Value>>};
+type Props = {disagreement?:Disagreement;judicialReview?: string | null;proposal?: ClosingProposal | null;onTelemetry?:TelemetryRecord;onPreview:(draft:ClosingTaskDraft|ScreeningSubmission)=>Promise<Preview>;draftKey:string;busy:boolean;error:string|null;onSubmit:(draft:ClosingTaskDraft|ScreeningSubmission)=>void|Promise<void>;onSkip:()=>void|Promise<void>};
 const merit = [['upheld','Procedente'],['partial','Parcialmente procedente'],['dismissed_on_merits','Improcedente'],['extinguished_without_merits','Extinção sem mérito']];
 const binary = [['true','Sim'],['false','Não'],['','Inconclusivo']];
 const costs = [['paid','Sim'],['pending','Não'],['not_applicable','Não há custas pendentes']];
 const satisfaction = [['full','Integral'],['partial','Parcial'],['none','Não'],['','Inconclusivo']];
 const reasons = [['pagamento_pendente','Pagamento pendente'],['obrigacao_fazer_pendente','Obrigação de fazer pendente'],['prazo_pendente','Prazo pendente'],['bloqueio_pendente','Bloqueio pendente'],['recurso_pendente','Recurso pendente'],['acordo_pendente','Acordo pendente'],['ausencia_decisao_definitiva','Ausência de decisão definitiva'],['outra_pendencia','Outra pendência']];
-function ScreeningConfirmation({proposal,draftKey,busy,error,onSubmit,onSkip,onTelemetry}: Pick<Props,'draftKey'|'busy'|'error'|'onSubmit'|'onSkip'|'onPreview'|'onTelemetry'> & {proposal:ClosingProposal}) {
+function ScreeningConfirmation(props: Props & {proposal:ClosingProposal}) {
+  const {proposal,draftKey,busy,error,onSubmit,onSkip,onTelemetry}=props;
   const [mode,setMode]=useQaField<'confirm'|'correct'|null>(draftKey,`closing.confirmation.${proposal.id}.mode`,null);
-  const [detail,setDetail]=useQaField<string>(draftKey,`closing.confirmation.${proposal.id}.detail`,'');
+  const [transit,setTransit]=useQaField<TransitAnswer['status']|null>(draftKey,`closing.confirmation.${proposal.id}.transit`,null);
+  const [transitDate,setTransitDate]=useQaField<string|null|undefined>(draftKey,`closing.confirmation.${proposal.id}.transit_date`,undefined);
+  const [stages,setStages]=useQaField<DisagreementStage[]>(draftKey,`closing.confirmation.${proposal.id}.stages`,[]);
+  const [stagesConfirmed,setStagesConfirmed]=useQaField<boolean>(draftKey,`closing.confirmation.${proposal.id}.stages_confirmed`,false);
+  const [other,setOther]=useQaField<boolean>(draftKey,`closing.confirmation.${proposal.id}.other`,false);
+  const [detail,setDetail]=useQaField<string>(draftKey,`closing.confirmation.${proposal.id}.other_detail`,'');
+  const otherReady=detail.trim().length>=6&&detail.trim().length<=2000;
+  // Screened proposals are victories; execution-only objections require an explicit impediment.
+  const executionOnly=stages.length===1&&stages[0]==='execution';
+  const describeImpediment=other||executionOnly;
   const savingRef=useRef(false);
-  const justification=detail.trim();
-  const correctionReady=justification.length>=6&&justification.length<=2000;
-  const payload=(changes:Record<string,string>, explanation:string|null):ScreeningSubmission=>({
-    workflow_version:8,proposal_id:proposal.id,screening_confirmation:{corrections:changes,detail:explanation},
-  });
+  const transitRequired=proposal.screening?.transit_required===true;
+  const stageOptions=proposal.screening?.disagreement_stages?.length?proposal.screening.disagreement_stages:DEFAULT_STAGES;
+  const transitReady=!transitRequired||transit==='not_confirmed'||transit==='suspended'||(transit==='confirmed'&&transitDate!==undefined);
   useEffect(()=>{onTelemetry?.('question_viewed','preclassification');},[proposal.id,onTelemetry]);
+  if(mode==='correct'&&!describeImpediment&&stagesConfirmed&&stages.length){
+    return <ClosingTaskV8Form {...props} proposal={null} draftKey={`${draftKey}.stages.${proposal.id}.${[...stages].sort().join('-')}`}
+      disagreement={{proposalId:proposal.id,stages,facts:{...proposal.screening?.classifier_facts,...proposal.answers}}}
+      onBack={()=>setStagesConfirmed(false)}/>;
+  }
   const submit=(event:FormEvent)=>{
     event.preventDefault();
-    if (busy || savingRef.current || !mode || (mode==='correct' && !correctionReady)) return;
+    if (busy || savingRef.current || !mode) return;
+    if (mode==='correct'){
+      if(describeImpediment){
+        if(!otherReady)return;
+        savingRef.current=true;
+        const submission:ScreeningSubmission={workflow_version:8,proposal_id:proposal.id,screening_confirmation:{corrections:{other:'other'},detail:executionOnly?('Execução: '+detail.trim()).slice(0,2000):detail.trim()}};
+        void Promise.resolve().then(()=>onSubmit(submission)).finally(()=>{savingRef.current=false;});
+      }else if(stages.length)setStagesConfirmed(true);
+      return;
+    }
+    if (!transitReady) return;
     savingRef.current=true;
-    const submission=mode==='confirm'?payload({},null):payload({other:'other'},justification);
+    const confirmation:Agreement={corrections:{},detail:null,
+      ...(transitRequired&&transit?{transit:{status:transit,final_judgment_on:transit==='confirmed'?transitDate??null:null}}:{})};
+    const submission:ScreeningSubmission={workflow_version:8,proposal_id:proposal.id,screening_confirmation:confirmation};
     void Promise.resolve().then(()=>onSubmit(submission)).finally(()=>{savingRef.current=false;});
   };
-  return <TaskForm className="task-renderer-form" progressive stages={["Confirmação do encerramento","Justificativa"]} dynamicStages submitOnFinalEnter onSubmit={submit}>
+  const toggle=(stage:DisagreementStage,checked:boolean)=>{if(checked)setOther(false);setStages(checked?[...stages.filter(s=>s!==stage),stage]:stages.filter(s=>s!==stage));};
+  return <TaskForm className="task-renderer-form" progressive stages={["Confirmação do encerramento","Trânsito em julgado","Discordância"]} dynamicStages submitOnFinalEnter onSubmit={submit}>
     <TaskQuestion number="1" stage="Confirmação do encerramento" question={proposal.question} context={proposal.statement?{text:proposal.statement}:null}>
       <OptionGroup name="screening-confirmation" value={mode} disabled={busy}
-        options={[{value:'confirm',label:'Sim',description:'Confirmo o encerramento por vitória'},{value:'correct',label:'Não',description:'Há uma informação incorreta'}]}
+        options={[{value:'confirm',label:'Sim',description:'Concordo com a classificação'},{value:'correct',label:'Não',description:'Discordo de uma ou mais etapas'}]}
         onChange={value=>setMode(value==='confirm'?'confirm':'correct')}/>
     </TaskQuestion>
-    {mode==='correct'&&<TaskQuestion number="2" stage="Justificativa" question="Por que você discorda do encerramento por vitória?">
-      <label className="task-text-field">
-        <span>Justificativa</span>
-        <textarea value={detail} disabled={busy} required minLength={6} maxLength={2000} rows={4}
-          onChange={event=>setDetail(event.target.value)}/>
-      </label>
+    {mode==='confirm'&&transitRequired&&<TaskQuestion number="2" stage="Trânsito em julgado" question="O trânsito em julgado foi confirmado?">
+      <OptionGroup name="screening-transit" value={transit} disabled={busy}
+        options={[{value:'confirmed',label:'Sim'},{value:'not_confirmed',label:'Não'},{value:'suspended',label:'Processo suspenso'}]}
+        onChange={value=>setTransit(value as TransitAnswer['status'])}/>
+    </TaskQuestion>}
+    {mode==='confirm'&&transitRequired&&transit==='confirmed'&&<TaskQuestion number="3" stage="Trânsito em julgado" question="Qual é a data do trânsito em julgado?">
+      <div className="closing-v8-date" data-qa-answered={transitDate!==undefined}>
+        <label className="closing-date-answer"><span>Data</span><input type="date" disabled={busy} value={transitDate??''} onChange={e=>setTransitDate(e.target.value||undefined)}/></label>
+        <OptionGroup name="screening-transit-date-unknown" disabled={busy} value={transitDate===null?'unknown':null} onChange={()=>setTransitDate(null)} options={[{value:'unknown',label:'Data não localizada'}]}/>
+      </div>
+    </TaskQuestion>}
+    {mode==='correct'&&<TaskQuestion number="2" stage="Discordância" question="Em qual parte você discorda da classificação?">
+      <div className="closing-v8-multi task-option-grid" data-qa-answered={stages.length>0||other}>
+        {stageOptions.map(({value,label},index)=><label key={value} className="task-option-card">
+          <input type="checkbox" disabled={busy} checked={stages.includes(value)} onChange={e=>toggle(value,e.target.checked)}/>
+          <span><kbd className="qa-option-key" aria-hidden="true">{index+1}</kbd><strong>{label}</strong></span>
+        </label>)}
+        <label className="task-option-card"><input type="checkbox" checked={other} disabled={busy} onChange={e=>{setOther(e.target.checked);if(e.target.checked){setStages([]);setStagesConfirmed(false);}}}/><strong>Outro impedimento</strong></label>
+      </div>
+      {describeImpediment&&<label className="task-text-field"><span>Descreva o impedimento</span><textarea value={detail} onChange={e=>setDetail(e.target.value)} disabled={busy} minLength={6} maxLength={2000} rows={4}/></label>}
     </TaskQuestion>}
     {error&&<p className="task-renderer-error" role="alert">{error}</p>}
-    <TaskActionBar busy={busy} showSubmit={mode!==null} ready={mode==='confirm'||correctionReady}
-      submitLabel={mode==='confirm'?'Próximo':'Salvar e próximo'} onSkip={()=>void onSkip()}/>
+    <TaskActionBar busy={busy} showSubmit={mode!==null} ready={mode==='confirm'?transitReady:describeImpediment?otherReady:stages.length>0}
+      submitLabel={mode==='confirm'?'Próximo':describeImpediment?'Salvar e próximo':'Responder perguntas'} onSkip={()=>void onSkip()}/>
   </TaskForm>;
 }
 
 export function ClosingTaskV8(props:Props) {
   if(props.proposal?.screening)return <ScreeningConfirmation key={props.proposal.id} {...props} proposal={props.proposal}/>;
-  return <p role="status">Este prazo está sem proposta de encerramento por vitória.</p>;
+  // Without a screened proposal the analyst answers the full legacy questions.
+  return <ClosingTaskV8Form {...props} proposal={null}/>;
 }
 
-function ClosingTaskV8Form({draftKey,busy,error,onSubmit,onSkip,onPreview,onTelemetry,proposal,judicialReview}:Props) {
-  const [answers,setAnswers]=useQaField<Partial<Record<Field,Value>>>(draftKey,'closing.v8.semantic.answers',{});
+function initialAnswers(disagreement?:Disagreement){
+  if(!disagreement)return {};
+  const disputed=new Set(disagreement.stages.flatMap(stage=>STAGE_FIELDS[stage]));
+  return Object.fromEntries(Object.entries(disagreement.facts).filter(([field,value])=>
+    value!==null&&value!==undefined&&(fields as readonly string[]).includes(field)&&!disputed.has(field as Field))) as Partial<Record<Field,Value>>;
+}
+
+function ClosingTaskV8Form({draftKey,busy,error,onSubmit,onSkip,onPreview,onTelemetry,proposal,judicialReview,disagreement,onBack}:Props&{onBack?:()=>void}) {
+  const [answers,setAnswers]=useQaField<Partial<Record<Field,Value>>>(draftKey,'closing.v8.semantic.answers',initialAnswers(disagreement));
+  const locked=initialAnswers(disagreement);
+  const disputedFields=new Set((disagreement?.stages||[]).flatMap(stage=>STAGE_FIELDS[stage]));
   const [correction, setCorrection] = useQaField<{ id: string; field: Field } | null>(draftKey, 'closing.proposal.correction', null);
   const [selectingCorrection, setSelectingCorrection] = useState(false);
   const currentCorrection = correction?.id === proposal?.id ? correction : null;
@@ -78,20 +143,31 @@ function ClosingTaskV8Form({draftKey,busy,error,onSubmit,onSkip,onPreview,onTele
     setAnswers(initial);
     setCorrection({ id: proposal.id, field });
   };
-  const showField = (field: Field) =>
-    !currentCorrection || field === currentCorrection.field
+  const showField = (field: Field) => disagreement
+    // Disputed stages, facts the classifier did not establish, and answers cleared by a dependency.
+    ? disputedFields.has(field) || !(field in locked) || !(field in answers)
+      || (appealBasisChanged() && STAGE_FIELDS.transit.includes(field))
+      || (meritChanged() && ['dmt','dmo','obf',...STAGE_FIELDS.execution].includes(field))
+      || (transitChanged() && ['final_judgment_on',...STAGE_FIELDS.execution].includes(field))
+    : !currentCorrection || field === currentCorrection.field
     || !proposal?.answers || !(field in proposal.answers) || !(field in answers);
   const set=(field:Field,value:Value)=>setAnswers(prev=>{
     const next={...prev,[field]:value};
-    if(prev[field]!==value&&['sentence_outcome','had_appeal','appeal_outcome','appeal_effect','reform_scope'].includes(field)){
-      delete next.merits_outcome;
+    const original=Object.prototype.hasOwnProperty.call(prev,field)?prev[field]:disagreement?.facts[field];
+    if(original!==value&&['sentence_outcome','had_appeal','appeal_outcome','appeal_effect','reform_scope','merits_outcome'].includes(field)){
+      if(field!=='merits_outcome')delete next.merits_outcome;
       if(field==='had_appeal'){delete next.appellant;delete next.appeal_outcome;delete next.appeal_effect;delete next.reform_scope;}
-      if((!currentCorrection||field!=='sentence_outcome')&&['sentence_outcome','had_appeal','appeal_outcome','appeal_effect'].includes(field)){delete next.transit_confirmed;delete next.final_judgment_on;}
+      if(disagreement?['had_appeal','appeal_outcome','appeal_effect'].includes(field)&&original!=null:(!currentCorrection||field!=='sentence_outcome')&&['sentence_outcome','had_appeal','appeal_outcome','appeal_effect'].includes(field)){delete next.transit_confirmed;delete next.final_judgment_on;}
       if(field==='appeal_outcome'){delete next.appeal_effect;delete next.reform_scope;}
       if(field==='appeal_effect')delete next.reform_scope;
+      if(disagreement){for(const dependent of ['dmt','dmo','obf','costs_status','execution_requested','execution_status','task_full_payment'] as Field[])delete next[dependent];}
     }
+    if(disagreement&&field==='transit_confirmed'&&original!==value){for(const dependent of ['final_judgment_on','costs_status','execution_requested','execution_status','task_full_payment'] as Field[])delete next[dependent];}
     return next;
   });
+  function appealBasisChanged(){return !!disagreement?.stages.includes('appeal')&&(['had_appeal','appeal_outcome','appeal_effect'] as const).some(k=>disagreement.facts[k]!=null&&Object.prototype.hasOwnProperty.call(answers,k)&&answers[k]!==disagreement.facts[k]);}
+  function meritChanged(){return !!disagreement&&finalMerit!==disagreement.facts.merits_outcome;}
+  function transitChanged(){return !!disagreement&&Object.prototype.hasOwnProperty.call(answers,'transit_confirmed')&&answers.transit_confirmed!==disagreement.facts.transit_confirmed;}
   const definitiveFields:Field[]=['sentence_outcome','had_appeal','appellant','appeal_outcome','appeal_effect','reform_scope','merits_outcome'];
   const selected=(field:Field)=>{
     if(!Object.prototype.hasOwnProperty.call(answers,field))return false;
@@ -113,6 +189,7 @@ function ClosingTaskV8Form({draftKey,busy,error,onSubmit,onSkip,onPreview,onTele
     </TaskQuestion> : null;
   const yes=(stage:Stage,field:Field,question:string)=>choice(stage,field,question,binary.filter(([value])=>value!==''),true);
   const multi=(stage:Stage,field:Field,question:string,options:string[][])=>{
+    if(!showField(field))return null;
     const values=Array.isArray(val(field))?val(field) as string[]:[];
     const items=stage==='Sentença'||stage==='Acórdão'?options:[...options,[UNKNOWN,'Não identificado / não se aplica']];
     return <TaskQuestion key={field} number={String(++number)} stage={stage} question={question}>
@@ -191,7 +268,16 @@ function ClosingTaskV8Form({draftKey,busy,error,onSubmit,onSkip,onPreview,onTele
     result.classification=null;result.eligible=null;result.reason=null;result.conclusion=null;
     return {...result,...(suspendedBeforeAppeal?{suspension_stage:"before_appeal" as const}:suspendedBeforeTransit?{suspension_stage:"before_transit" as const}:{}),workflow_version:8 as const,capture_contract:"judicial.semantic.v2" as const};
   };
-  const signature=factsReady&&(!proposal||currentCorrection)?JSON.stringify(buildPayload()):'';
+  const wrap=(draft:ClosingTaskDraft,agreed:boolean|null,reason:string|null):ScreeningSubmission=>{
+    const {workflow_version:_v,capture_contract:_c,classification:_cl,eligible:_e,conclusion:_co,reason:_r,...rest}=draft;
+    const appealChanged=disagreement!.stages.includes('appeal')&&(['had_appeal','appeal_outcome','appeal_effect'] as const).some(k=>disagreement!.facts[k]!=null&&rest[k]!==disagreement!.facts[k]);
+    const editable=new Set(disagreement!.stages.flatMap(stage=>STAGE_FIELDS[stage]));
+    if(appealChanged)STAGE_FIELDS.transit.forEach(k=>editable.add(k));
+    const sparse=Object.fromEntries(Object.entries(rest).filter(([key,value])=>value!==null||editable.has(key as Field)));
+    return {workflow_version:8,proposal_id:disagreement!.proposalId,screening_confirmation:{
+      disagreement_stages:disagreement!.stages,answers:sparse as Record<string,Value>,result_agreed:agreed,detail:reason}};
+  };
+  const signature=factsReady&&(!proposal||currentCorrection)?JSON.stringify(disagreement?wrap(buildPayload() as ClosingTaskDraft,null,null):buildPayload()):'';
   const [preview,setPreview]=useState<{signature:string;data:Preview}|null>(null);
   const [previewError,setPreviewError]=useState('');
   const [retry,setRetry]=useState(0);
@@ -213,6 +299,7 @@ function ClosingTaskV8Form({draftKey,busy,error,onSubmit,onSkip,onPreview,onTele
     for(const field of ['appellant','appeal_outcome','appeal_effect','reform_scope','merits_outcome','dmt','dmo','obf','final_judgment_on','costs_status','execution_requested','execution_status','task_full_payment'] as Field[]){
       if(!required.includes(field))onTelemetry?.('question_skipped',field);
     }
+    if(disagreement){void onSubmit(wrap(buildPayload() as ClosingTaskDraft,confirmation.agreed,confirmation.agreed?null:confirmation.reason.trim()));return;}
     void onSubmit({...buildPayload(),...(currentCorrection?{proposal_id:currentCorrection.id}:{}),classification_agreed:confirmation.agreed,classification_disagreement_reason:confirmation.agreed?null:confirmation.reason.trim()});
   };
   if (proposal && !currentCorrection) {
@@ -263,6 +350,6 @@ function ClosingTaskV8Form({draftKey,busy,error,onSubmit,onSkip,onPreview,onTele
         {computed.suggested_reopen_at&&<p className="closing-inline-note">Se confirmado, reagendamento para: {computed.suggested_reopen_at.split('-').reverse().join('/')}.</p>}</>:previewError?<p role="alert">{previewError} <button type="button" onClick={()=>setRetry(n=>n+1)}>Tentar novamente</button></p>:<p role="status">{factsReady?'Calculando resultado…':'Responda às perguntas anteriores para calcular o resultado.'}</p>}
     </TaskQuestion>
     {error&&<p role="alert">{error}</p>}
-    <TaskActionBar busy={busy} ready={ready} onSkip={()=>void onSkip()}/>
+    <TaskActionBar busy={busy} ready={ready} onBack={onBack} onSkip={()=>void onSkip()}/>
   </TaskForm>;
 }
