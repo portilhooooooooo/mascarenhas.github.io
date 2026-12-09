@@ -12,7 +12,7 @@ type Preview = {classification:string;classification_label:string;decision:strin
 type ScreeningField = { key: string; label: string; options: { value: string; label: string }[] };
 type TransitAnswer = {status:'confirmed'|'not_confirmed'|'suspended';final_judgment_on:string|null};
 type DisagreementStage = 'sentence'|'appeal'|'transit'|'execution';
-type Agreement = {corrections:Record<string,never>;detail:null;transit?:TransitAnswer};
+type Agreement = {corrections:Record<string,never>;detail:null;confirmation_version:2;transit?:TransitAnswer};
 type OtherImpediment = {corrections:{other:"other"};detail:string};
 type StageDisagreement = {disagreement_stages:DisagreementStage[];answers:Record<string,Value>;result_agreed:boolean|null;detail:string|null};
 export type ScreeningSubmission = {workflow_version:8;proposal_id:string;screening_confirmation:Agreement|StageDisagreement|OtherImpediment};
@@ -71,7 +71,7 @@ function ScreeningConfirmation(props: Props & {proposal:ClosingProposal}) {
     }
     if (!transitReady) return;
     savingRef.current=true;
-    const confirmation:Agreement={corrections:{},detail:null,
+    const confirmation:Agreement={corrections:{},detail:null,confirmation_version:2,
       ...(transitRequired&&transit?{transit:{status:transit,final_judgment_on:transit==='confirmed'?transitDate??null:null}}:{})};
     const submission:ScreeningSubmission={workflow_version:8,proposal_id:proposal.id,screening_confirmation:confirmation};
     void Promise.resolve().then(()=>onSubmit(submission)).finally(()=>{savingRef.current=false;});
