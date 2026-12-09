@@ -120,7 +120,7 @@ function initialAnswers(disagreement?:Disagreement){
   if(!disagreement)return {};
   const disputed=new Set(disagreement.stages.flatMap(stage=>STAGE_FIELDS[stage]));
   return Object.fromEntries(Object.entries(disagreement.facts).filter(([field,value])=>
-    value!==null&&value!==undefined&&(fields as readonly string[]).includes(field)&&!disputed.has(field as Field))) as Partial<Record<Field,Value>>;
+    value!==null&&value!==undefined&&field!=='costs_status'&&(fields as readonly string[]).includes(field)&&!disputed.has(field as Field))) as Partial<Record<Field,Value>>;
 }
 
 function ClosingTaskV8Form({draftKey,busy,error,onSubmit,onSkip,onPreview,onTelemetry,proposal,judicialReview,disagreement,onBack}:Props&{onBack?:()=>void}) {
@@ -143,14 +143,14 @@ function ClosingTaskV8Form({draftKey,busy,error,onSubmit,onSkip,onPreview,onTele
     setAnswers(initial);
     setCorrection({ id: proposal.id, field });
   };
-  const showField = (field: Field) => disagreement
+  const showField = (field: Field) => field==='costs_status' || (disagreement
     // Disputed stages, facts the classifier did not establish, and answers cleared by a dependency.
     ? disputedFields.has(field) || !(field in locked) || !(field in answers)
       || (appealBasisChanged() && STAGE_FIELDS.transit.includes(field))
       || (meritChanged() && ['dmt','dmo','obf',...STAGE_FIELDS.execution].includes(field))
       || (transitChanged() && ['final_judgment_on',...STAGE_FIELDS.execution].includes(field))
     : !currentCorrection || field === currentCorrection.field
-    || !proposal?.answers || !(field in proposal.answers) || !(field in answers);
+    || !proposal?.answers || !(field in proposal.answers) || !(field in answers));
   const set=(field:Field,value:Value)=>setAnswers(prev=>{
     const next={...prev,[field]:value};
     const original=Object.prototype.hasOwnProperty.call(prev,field)?prev[field]:disagreement?.facts[field];
@@ -171,6 +171,7 @@ function ClosingTaskV8Form({draftKey,busy,error,onSubmit,onSkip,onPreview,onTele
   const definitiveFields:Field[]=['sentence_outcome','had_appeal','appellant','appeal_outcome','appeal_effect','reform_scope','merits_outcome'];
   const selected=(field:Field)=>{
     if(!Object.prototype.hasOwnProperty.call(answers,field))return false;
+    if(field==='costs_status')return costs.some(([value])=>value===answers[field]);
     if(!definitiveFields.includes(field))return true;
     const value=answers[field];
     return value!==null&&value!==undefined&&value!==''&&value!=='unknown'&&value!=='__unknown'&&(!Array.isArray(value)||(value.length>0&&!value.includes('unknown')&&!value.includes('__unknown')));
@@ -340,7 +341,7 @@ function ClosingTaskV8Form({draftKey,busy,error,onSubmit,onSkip,onPreview,onTele
         <OptionGroup name="transit_date_unknown" disabled={busy} value={selected('final_judgment_on')&&val('final_judgment_on')===null?UNKNOWN:null} onChange={()=>set('final_judgment_on',null)} options={[{value:UNKNOWN,label:'Data não localizada'}]}/>
       </div>
     </TaskQuestion>}
-    {postTransit&&choice('Trânsito em julgado','costs_status','Custas foram pagas?',costs)}
+    {postTransit&&choice('Trânsito em julgado','costs_status','As custas finais foram pagas?',costs)}
     {postTransit&&yes('Trânsito em julgado','execution_requested','Houve pedido de execução?')}
     {postTransit&&val('execution_requested')===true&&choice('Cumprimento','execution_status','Qual é a situação do cumprimento?',[['active','Em andamento'],['extinguished','Extinto'],['suspended','Suspenso'],['','Inconclusivo']])}
     {postTransit&&choice('Cumprimento','task_full_payment','Houve pagamento integral da condenação?',binary.filter(([value])=>value!==''),true)}
