@@ -3,9 +3,8 @@ import { SelectMenu } from '../dashboard/SelectMenu';
 import { OptionGroup as QaOptionGroup, TaskActionBar, TaskForm, TaskQuestion } from './TaskQuestion';
 import type { Task, TaskProcess } from './model';
 import { DefenseAnalysisFlow, type DefenseAnalysisDraft } from './DefenseAnalysisFlow';
-import { ClosingAnalysisFlow, type ClosingAnalysisDraft, type ClosingPrefill } from './ClosingAnalysisFlow';
+import { ClosingAnalysisFlow, type ClosingAnalysisDraft } from './ClosingAnalysisFlow';
 import type { ApiRequest } from './renderersLegacy';
-import { ClosingTaskV8, type ClosingTaskDraft, type ClosingProposal, type ScreeningSubmission } from './ClosingTaskV8';
 import { clearQaDraft } from './qaDraft';
 import { useTaskTelemetry } from './taskTelemetry';
 
@@ -90,76 +89,31 @@ export function DefenseRenderer({ api, task, process, draftKey = '', onCompleted
   />;
 }
 
-function closingClassifierClassification(process: TaskProcess) {
-  const metadata = process.source_metadata && typeof process.source_metadata === 'object' ? process.source_metadata : {};
-  const raw = process.indicio
-    || process.indication
-    || process.indication_label
-    || metadata.classifier_classification
-    || metadata.classification
-    || metadata.classificacao
-    || metadata.resultado;
-  const normalized = String(raw || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-  if (normalized.includes('derrota voluntaria')) return 'Derrota voluntária';
-  if (normalized.includes('vitoria')) return 'Vitória';
-  if (normalized.includes('derrota')) return 'Derrota';
-  return null;
-}
-
-
-function closingSentenceHint(process: TaskProcess): string | undefined {
-  const metadata = process.source_metadata && typeof process.source_metadata === 'object' ? process.source_metadata : {};
-  const raw = String(metadata.first_instance_merit || metadata.resultado_sentenca || metadata.sentenca_resultado || '').trim().toLowerCase();
-  const recognized: Record<string, string> = {
-    procedente: 'procedente',
-    parcialmente_procedente: 'parcialmente procedente',
-    improcedente: 'improcedente',
-    extincao: 'extinta',
-  };
-  const label = recognized[raw];
-  return label ? 'Identificamos que esse processo tem sentença ' + label + '.' : undefined;
-}
-
-export function ClosingRenderer({ api, task, process, draftKey = '', onCompleted, onSkipped, onDeferred }: BaseRendererProps & { onDeferred: (process: TaskProcess, reopenAt: string) => void }) {
+export function ClosingRenderer({ api, process, draftKey = '', onCompleted, onSkipped, onDeferred }: BaseRendererProps & { onDeferred: (process: TaskProcess, reopenAt: string) => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const savingRef = useRef(false);
-  const telemetry=useTaskTelemetry(api,process.id,true);
-  const [proposalState, setProposalState] = useState<{ processId: string; proposal: ClosingProposal | null; judicialReview?: string | null; error?: string } | null>(null);
-  const [proposalRetry,setProposalRetry]=useState(0);
-  useEffect(() => {
-    let active = true;
-    setProposalState(null);
-    void api(`/api/task-processes/${process.id}/encerramento-preview`, {
-      method: 'POST', body: JSON.stringify({ proposal: true }),
-    }).then(
-      (value: { proposal?: ClosingProposal; judicial_review?: string | null }) => {
-        if (!active) return;
-        if (!value || !Object.prototype.hasOwnProperty.call(value,'proposal')) {
-          setProposalState({processId:process.id,proposal:null,error:'A API não retornou o contrato de proposta de encerramento.'});
-          return;
-        }
-        setProposalState({ processId: process.id, proposal: value.proposal ?? null, judicialReview: value.judicial_review ?? null });
-      },
-      (cause: any) => { if (active) setProposalState({ processId: process.id, proposal: null,
-        error: cause?.message || 'Não foi possível consultar a proposta de encerramento.' }); },
-    );
-    return () => { active = false; };
-  }, [api, process.id, proposalRetry]);
-
-  const submit = async (draft: ClosingAnalysisDraft | ClosingTaskDraft | ScreeningSubmission) => {
-    if(savingRef.current)return;
-    savingRef.current=true;
+  const telemetry = useTaskTelemetry(api,process.id,true);
+  // Original V5 operational questionnaire. No preliminary proposal or classifier prefill.
+  const manualDraftKey = draftKey ? draftKey + ':manual-v5' : '';
+  const onPhaseEntered = useCallback((index: number, stage: string) => {
+    if (document.hidden || !document.getElementById('tarefas')?.classList.contains('active')) return;
+    void api('/api/task-processes/' + process.id + '/analysis-activity', {
+      method: 'POST', body: JSON.stringify({ index, stage }),
+    }).catch(() => {});
+  }, [api, process.id]);
+  const submit = async (draft: ClosingAnalysisDraft) => {
+    if (savingRef.current) return;
+    savingRef.current = true;
     telemetry?.record('analysis_submit_requested');
-    setBusy(true);
-    setError(null);
+    setBusy(true); setError(null);
     try {
-      const saved = await api(`/api/task-processes/${process.id}/encerramento-analysis`, {
-        method: 'POST',
-        body: JSON.stringify(draft),
+      const saved = await api('/api/task-processes/' + process.id + '/encerramento-analysis', {
+        method: 'POST', body: JSON.stringify(draft),
       });
       telemetry?.record('analysis_completed');
       void telemetry?.flush();
+      clearQaDraft(manualDraftKey);
       clearQaDraft(draftKey);
       window.dispatchEvent(new CustomEvent('mba:closing-analysis-saved'));
       if (saved?.reopen_at) onDeferred(process, String(saved.reopen_at));
@@ -167,35 +121,25 @@ export function ClosingRenderer({ api, task, process, draftKey = '', onCompleted
     } catch (cause: any) {
       telemetry?.record('analysis_save_failed');
       setError(cause?.message || 'Não foi possível salvar a análise de encerramento.');
-    } finally {
-      savingRef.current=false;
-      setBusy(false);
-    }
+    } finally { savingRef.current = false; setBusy(false); }
   };
-
   const skip = async () => {
-    if(savingRef.current)return;
-    savingRef.current=true;
-    setBusy(true);
-    setError(null);
+    if (savingRef.current) return;
+    savingRef.current = true;
+    setBusy(true); setError(null);
     try {
-      await api(`/api/task-processes/${process.id}/skip`, { method: 'POST', body: '{}' });
+      await api('/api/task-processes/' + process.id + '/skip', {method:'POST',body:'{}'});
       telemetry?.record('analysis_skipped');
       void telemetry?.flush();
+      clearQaDraft(manualDraftKey);
       clearQaDraft(draftKey);
       onSkipped(process);
     } catch (cause: any) {
       setError(cause?.message || 'Não foi possível pular o processo.');
-    } finally {
-      savingRef.current=false;
-      setBusy(false);
-    }
+    } finally { savingRef.current = false; setBusy(false); }
   };
-
-  const previewClosing = useCallback(async (draft: ClosingTaskDraft | ScreeningSubmission) => api(`/api/task-processes/${process.id}/encerramento-preview`, {method:'POST',body:JSON.stringify(draft)}),[api,process.id]);
-  if (proposalState?.processId !== process.id) return <p role="status">Consultando os dados do processo…</p>;
-  if (proposalState?.error) return <div role="alert"><p>{proposalState.error}</p><button type="button" onClick={()=>setProposalRetry(n=>n+1)}>Tentar novamente</button></div>;
-  return <ClosingTaskV8 key={process.id} proposal={proposalState?.proposal} judicialReview={proposalState?.judicialReview} onTelemetry={telemetry?.record} onPreview={previewClosing} draftKey={draftKey} busy={busy} error={error} onSubmit={submit} onSkip={skip}/>;
+  return <ClosingAnalysisFlow key={process.id} cnj={process.case_number || 'Processo sem número'}
+    draftKey={manualDraftKey} busy={busy} error={error} onSubmit={submit} onSkip={skip} onPhaseEntered={onPhaseEntered}/>;
 }
 
 

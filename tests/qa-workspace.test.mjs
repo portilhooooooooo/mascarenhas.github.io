@@ -81,13 +81,7 @@ assert.match(liminar, /agreement === 'nao'/, 'Não abre as perguntas manuais');
 assert.ok(liminar.includes('savingRef.current'), 'Persistência protegida contra envio duplicado');
 assert.ok(liminar.includes('body: JSON.stringify({ agree, answers })'), 'Mantém contrato da API de validação');
 console.log('Q&A progressivo: atalhos, cache e gravação explícita verificados.');
-const screening = read('src/tasks/ClosingTaskV8.tsx');
-const live = screening.slice(screening.indexOf('function ScreeningConfirmation'),screening.indexOf('function ClosingTaskV8Form'));
-assert.match(live, /progressive stages=/);
-assert.match(live, /<textarea/);
-assert.ok(live.includes("payload({other:'other'},justification)"));
-assert.doesNotMatch(live, /Recalcular classificação|screening-correction-field/);
-assert.match(renderer, /if \(proposalState\?\.error\) return <div role="alert">/);
-assert.match(renderer, /Tentar novamente/);
-assert.doesNotMatch(renderer, /return <ClosingAnalysisFlow/);
-console.log('Proposta: concordância direta, justificativa em caso de discordância.');
+
+const activeClosing = renderer.slice(renderer.indexOf('export function ClosingRenderer('),renderer.indexOf('export function MotivoDerrotaRenderer('));
+assert.match(activeClosing, /return <ClosingAnalysisFlow/);
+assert.doesNotMatch(activeClosing, /encerramento-preview|encerramento-prefill|<ClosingTaskV8|prefill=|classifierClassification=/);
