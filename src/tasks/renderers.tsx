@@ -338,6 +338,6 @@ export function MotivoDerrotaRenderer({ api, process, onCompleted, onQueued }: B
     </TaskQuestion>
     {error ? <p className="task-renderer-error motivo-derrota-error" role="alert">{error}</p> : null}
     <TaskActionBar busy={busy || checking} ready={motivoValido && naturezaValida}
-      submitLabel="Cadastrar e próximo" busyLabel="Enviando à fila…"/>
+      submitLabel="Salvar e próximo" busyLabel="Enviando à fila…"/>
   </TaskForm>;
 }

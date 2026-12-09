@@ -58,7 +58,9 @@ assert.match(questions, /button\?\.type === 'submit' && form\.contains\(button\)
 assert.match(questions, /if \(!submitOnFinalEnter \|\| event\.repeat/, 'Evita repetição ou envio de outros fluxos');
 assert.match(questions, /submitButton\.click\(\)/, 'Enter final usa o mesmo caminho do botão Salvar');
 assert.match(closing, /progressive submitOnFinalEnter/, 'Somente Encerramentos habilita salvar com Enter');
-assert.match(questions, /current < total - 1 \? <button type="button" className="qa-next-button" data-ready=\{stepInfo\.answered \? \'true\' : \'false\'\} onClick=\{next\}>Próximo/, 'Próximo visível e clicável antes da última pergunta');
+assert.match(questions, /next: current < total - 1 \? next : undefined/, 'Próximo antes da última pergunta');
+assert.match(questions, /className="primary-button qa-next-button task-next-button"/, 'Próximo usa a mesma ação principal');
+assert.match(questions, /qa-back-button[\s\S]*?>Anterior<\/button>[\s\S]*?task-skip-button[\s\S]*?>Pular<\/button>[\s\S]*?primary-button/, 'Ordem única: Anterior, Pular, ação principal');
 assert.match(questions, /if \(current >= total - 1\) return;/, 'Próximo não conclui análise na última pergunta');
 assert.doesNotMatch(closing, /className=\{'closing-outcome closing-summary '/, 'Card de classificação removido');
 assert.doesNotMatch(style, /\.closing-summary/, 'Sem CSS de card de classificação');

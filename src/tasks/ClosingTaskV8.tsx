@@ -100,13 +100,13 @@ function ScreeningConfirmation(props: Props & {proposal:ClosingProposal}) {
           <input type="checkbox" disabled={busy} checked={stages.includes(value)} onChange={e=>toggle(value,e.target.checked)}/>
           <span><kbd className="qa-option-key" aria-hidden="true">{index+1}</kbd><strong>{label}</strong></span>
         </label>)}
-        <label className="task-option-card"><input type="checkbox" checked={other} disabled={busy} onChange={e=>{setOther(e.target.checked);if(e.target.checked){setStages([]);setStagesConfirmed(false);}}}/><strong>Outro impedimento</strong></label>
+        <label className="task-option-card"><input type="checkbox" checked={other} disabled={busy} onChange={e=>{setOther(e.target.checked);if(e.target.checked){setStages([]);setStagesConfirmed(false);}}}/><span>{stageOptions.length<9?<kbd className="qa-option-key" aria-hidden="true">{stageOptions.length+1}</kbd>:null}<strong>Outro impedimento</strong></span></label>
       </div>
       {describeImpediment&&<label className="task-text-field"><span>Descreva o impedimento</span><textarea value={detail} onChange={e=>setDetail(e.target.value)} disabled={busy} minLength={6} maxLength={2000} rows={4}/></label>}
     </TaskQuestion>}
     {error&&<p className="task-renderer-error" role="alert">{error}</p>}
     <TaskActionBar busy={busy} showSubmit={mode!==null} ready={mode==='confirm'?transitReady:describeImpediment?otherReady:stages.length>0}
-      submitLabel={mode==='confirm'?'Próximo':describeImpediment?'Salvar e próximo':'Responder perguntas'} onSkip={()=>void onSkip()}/>
+      submitLabel={mode==='confirm'||describeImpediment?'Salvar e próximo':'Próximo'} onSkip={()=>void onSkip()}/>
   </TaskForm>;
 }
 
@@ -319,7 +319,7 @@ function ClosingTaskV8Form({draftKey,busy,error,onSubmit,onSkip,onPreview,onTele
         </>}
       </TaskQuestion>
       {error && <p role="alert">{error}</p>}
-      <TaskActionBar busy={busy} ready={!selectingCorrection} submitLabel="Sim, confirmar" onSkip={() => void onSkip()}/>
+      <TaskActionBar busy={busy} ready={!selectingCorrection} submitLabel="Salvar e próximo" onSkip={() => void onSkip()}/>
     </TaskForm>;
   }
   return <TaskForm className="closing-flow closing-v8" progressive draftKey={draftKey} stages={stages} dynamicStages onTelemetry={onTelemetry} onSubmit={submit}>

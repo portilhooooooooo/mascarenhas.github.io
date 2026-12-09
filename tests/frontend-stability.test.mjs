@@ -26,7 +26,7 @@ assert.match(index, /id="dashboard-root".*Carregando Resultados/);
 
 // Keyboard shortcuts continue to advance via explicit Enter. Save remains
 // displayed but disabled until the final stage, so no accidental submits.
-assert.match(qa, /disabled=\{busy \|\| !ready \|\| \(qa !== null && !qa\.canSubmit\)\}/);
+assert.match(qa, /disabled=\{busy \|\| !showSubmit \|\| !ready \|\| \(qa !== null && !qa\.canSubmit\)\}/);
 assert.match(qa, /event\.key === 'Enter'/);
 assert.doesNotMatch(qaStyle, /data-qa-last='false'[^\n]*button\[type='submit'\][^\n]*display:\s*none/);
 

@@ -3,11 +3,7 @@ import { CheckCircle2, Copy, X } from 'lucide-react';
 import { itemSchedule } from './TaskCalendar';
 import { taskTypeLabel, type Task, type TaskProcess } from './model';
 import './taskExecution.css';
-import './taskCardPattern.css';
 
-export function TaskBrief({ task, process }: { task: Task; process: TaskProcess }) {
-  return task.type !== 'comprovante_pagamento' && process.folder ? <section className="execution-brief" aria-label="Dados do processo"><dl><div><dt>Pasta</dt><dd>{process.folder}</dd></div></dl></section> : null;
-}
 
 function formatCnj(number: string) {
   const digits = number.replace(/\D/g, '');
@@ -51,6 +47,7 @@ export function ProcessHeading({ task, process, onClose, position }: { task: Tas
           : queueEntry ? <span>Entrada na fila <strong>{queueEntry}</strong></span> : null}
         {schedule.overdue ? <span className="tcal-overdue-flag" title={schedule.original || undefined}>Em atraso</span> : null}
       </div></> : null}
+      {task.type !== 'comprovante_pagamento' && process.folder ? <span className="execution-heading-folder" title={'Pasta: '+process.folder}>Pasta <strong>{process.folder}</strong></span> : null}
     </div>
     <div className="execution-heading-actions"><button type="button" className="execution-copy" disabled={!process.case_number} onClick={async () => {
       try { await navigator.clipboard.writeText(process.case_number!); setCopied(true); setCopyError(false); } catch { setCopyError(true); }

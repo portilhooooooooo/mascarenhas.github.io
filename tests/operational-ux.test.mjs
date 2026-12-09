@@ -93,7 +93,7 @@ try {
   const evidence=await submit(); assert.equal(evidence.criteria.length,6); assert.equal(evidence.court_fatal_deadline,null); assert.equal(evidence.has_valid_court_deadline,false); assert.equal('priority' in evidence,false);
   await page.screenshot({path:`${shots}/defense-evidence.png`});
   await choose('defense-court-valid','Sim'); assert.equal(await page.getByLabel('Data fatal do expediente').inputValue(),'');
-  await page.getByRole('button',{name:'Pular esse prazo',exact:true}).click();
+  await page.getByRole('button',{name:'Pular',exact:true}).click();
   await page.getByRole('heading',{name:'DEMO 0002 · RS',exact:true}).waitFor(); assert.equal(await page.locator('.task-question input:checked').count(),0);
 
   await open('protocolo'); assert.equal(await page.locator('.protocol-native-file').count(),0);
