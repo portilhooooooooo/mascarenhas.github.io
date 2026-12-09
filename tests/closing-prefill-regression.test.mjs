@@ -4,9 +4,10 @@ import { readFileSync } from 'node:fs';
 const flow = readFileSync(new URL('../src/tasks/ClosingAnalysisFlow.tsx', import.meta.url), 'utf8');
 const renderer = readFileSync(new URL('../src/tasks/renderers.tsx', import.meta.url), 'utf8');
 
-assert.match(renderer, /encerramento-preview/, 'Read-only preclassification is fetched by process');
-assert.match(renderer, /proposalState\?\.processId !== process\.id/, 'Response must match selected process');
-assert.doesNotMatch(renderer, /return <ClosingAnalysisFlow/, 'Do not fall back to old manual questionnaire');
+const active = renderer.slice(renderer.indexOf('export function ClosingRenderer('),renderer.indexOf('export function MotivoDerrotaRenderer('));
+assert.match(active, /return <ClosingAnalysisFlow/);
+assert.doesNotMatch(active, /encerramento-prefill|encerramento-preview|<ClosingTaskV8|prefill=|classifierClassification=/);
+assert.match(active, /:manual-v5/);
 assert.match(flow, /hasStoredClosingDraft\(draftKey\)/, 'Restore prior draft');
 assert.match(flow, /interactedBeforePrefill\.current/, 'Do not overwrite an analyst editing');
 assert.match(flow, /setSentence\(current => current \?\? prefill\.first_instance_merit!\)/);
