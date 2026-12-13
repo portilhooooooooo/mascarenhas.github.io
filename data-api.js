@@ -334,7 +334,8 @@
   // One authenticated SSE stream per browser, shared by all modules.
   // There are no process details in these notifications: they invalidate
   // authorized views, which then fetch their own scoped data.
-  let realtimePaused = false;
+  // V4 does not serve SSE. Keep normal module refresh and mutation events active.
+  let realtimePaused = window.MBA_REALTIME_ENABLED !== true;
   let eventController = null;
   let eventRetryTimer = null;
   let eventRetryDelay = 1000;
