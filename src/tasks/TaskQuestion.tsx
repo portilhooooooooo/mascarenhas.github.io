@@ -19,10 +19,10 @@ export function TaskQuestion({ number, question, context, children }: { number: 
   </div> : null}<h3><span className="task-question-number">{/^[0-9]+$/.test(number) ? number.padStart(2, '0') : number}</span><span>{question}</span></h3><div className="task-question-body">{children}</div></section>;
 }
 
-export function TaskActionBar({ busy, ready = true, onSkip, onSaveIntent, skipLabel = 'Pular esse prazo', submitLabel = 'Salvar e próximo', busyLabel = 'Salvando…', showSubmit = true, onAdvance, advanceReady = false, onBack }: {
+export function TaskActionBar({ busy, ready = true, onSkip, onSaveIntent, skipLabel = 'Pular esse prazo', submitLabel = 'Salvar e próximo', busyLabel = 'Salvando…', showSubmit = true, keepDisabled = false, onAdvance, advanceReady = false, onBack }: {
   busy: boolean; ready?: boolean; onSkip?: () => void; onSaveIntent?: () => void;
   skipLabel?: string; submitLabel?: string; busyLabel?: string;
-  showSubmit?: boolean; onAdvance?: () => void; advanceReady?: boolean; onBack?: () => void;
+  keepDisabled?: boolean; showSubmit?: boolean; onAdvance?: () => void; advanceReady?: boolean; onBack?: () => void;
 }) {
   const qa = useContext(QaNavigation);
   return <footer className="task-renderer-footer">
@@ -31,7 +31,7 @@ export function TaskActionBar({ busy, ready = true, onSkip, onSaveIntent, skipLa
       {onAdvance ? <button className="secondary-button task-next-button" type="button" disabled={busy || !advanceReady} onClick={onAdvance}>Próximo</button> : null}
       {onSkip ? <button className="secondary-button task-skip-button" type="button" disabled={busy} onClick={onSkip}>{skipLabel}</button> : null}
     </div>
-    {showSubmit && (qa === null || (qa.canSubmit && (ready || busy))) ? <button className="primary-button task-final-submit" type="submit" onClick={onSaveIntent} disabled={busy || !ready || (qa !== null && !qa.canSubmit)}>{busy ? busyLabel : submitLabel}</button> : null}
+    {showSubmit && (qa === null || (qa.canSubmit && (ready || busy || keepDisabled))) ? <button className="primary-button task-final-submit" type="submit" onClick={onSaveIntent} disabled={busy || !ready || (qa !== null && !qa.canSubmit)}>{busy ? busyLabel : submitLabel}</button> : null}
   </footer>;
 }
 
@@ -122,11 +122,12 @@ type TaskFormProps = FormHTMLAttributes<HTMLFormElement> & {
   dynamicStages?: boolean;
   stageStates?: Record<string, StageState>;
   onPhaseEntered?: (index: number, stage: string) => void;
+  onFirstBack?: () => void;
   submitOnFinalEnter?: boolean;
   onTelemetry?: TelemetryRecord;
 };
 
-function ProgressiveTaskForm({ children, draftKey = '', stages, stageStates, dynamicStages = false, onPhaseEntered, submitOnFinalEnter = false, onTelemetry, ...props }: TaskFormProps) {
+function ProgressiveTaskForm({ children, draftKey = '', stages, stageStates, dynamicStages = false, onPhaseEntered, submitOnFinalEnter = false, onFirstBack, onTelemetry, ...props }: TaskFormProps) {
   const nodes = flattenNodes(children);
   const questions = nodes.filter(child => isValidElement(child) && child.type === TaskQuestion);
   const actions = nodes.filter(child => isValidElement(child) && child.type === TaskActionBar);
@@ -220,7 +221,7 @@ function ProgressiveTaskForm({ children, draftKey = '', stages, stageStates, dyn
       }
       if (event.ctrlKey) return;
       const dialog=target instanceof HTMLElement?target.closest('[role="dialog"]'):null;
-      const closingCard=form.classList.contains('closing-v8')&&form.closest('.task-card-shell');
+      const closingCard=(onFirstBack || form.classList.contains('closing-v8'))&&form.closest('.task-card-shell');
       if (dialog&&dialog!==closingCard) return;
       // Após escolher um processo na fila, o foco continua no botão da fila;
       // atalhos numéricos devem funcionar ali sem exigir novo clique no formulário.
@@ -239,7 +240,7 @@ function ProgressiveTaskForm({ children, draftKey = '', stages, stageStates, dyn
       }
       if (event.key === 'Backspace') {
         event.preventDefault();
-        if(current>0)nav('question_back','keyboard');
+        if(current>0)nav('question_back','keyboard'); else onFirstBack?.();
         setActiveIndex(index => Math.max(0, index - 1));
         return;
       }
@@ -263,7 +264,7 @@ function ProgressiveTaskForm({ children, draftKey = '', stages, stageStates, dyn
     };
     window.addEventListener('keydown', handle);
     return () => window.removeEventListener('keydown', handle);
-  }, [current, total, submitOnFinalEnter, onTelemetry, questionId]);
+  }, [current, total, onFirstBack, submitOnFinalEnter, onTelemetry, questionId]);
 
   let questionIndex = -1;
   const closingLayout=props.className?.split(' ').includes('closing-v8')===true;
@@ -329,7 +330,7 @@ function ProgressiveTaskForm({ children, draftKey = '', stages, stageStates, dyn
         {closingLayout ? <>
           <button type="button" onClick={previous} disabled={current === 0}>Voltar <kbd>Backspace</kbd></button>
           <span><kbd>1–9</kbd> Responder · <kbd>Enter</kbd> {navigation.canSubmit ? (submitOnFinalEnter ? 'Salvar análise' : 'Não conclui a análise') : 'Avançar'}</span>
-        </> : <button type="button" className="qa-back-button" onClick={previous} disabled={current === 0}>← Anterior</button>}
+        </> : <button type="button" className="qa-back-button" onClick={current === 0 ? onFirstBack : previous} disabled={current === 0 && !onFirstBack}>← Anterior</button>}
         {current < total - 1 ? <button type="button" className="qa-next-button" data-ready={stepInfo.answered ? 'true' : 'false'} onClick={next}>Próximo</button> : null}
       </nav>
       <QaNavigation.Provider value={navigation}>{actions}</QaNavigation.Provider>

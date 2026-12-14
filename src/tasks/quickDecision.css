@@ -1,0 +1,8 @@
+#tarefas .quick-decision :is(.decision-note,.decision-date) {
+ display:grid; gap:8px; margin-top:16px; color:var(--card-muted); font:inherit;
+}
+#tarefas .quick-decision :is(textarea,input[type=date]) {
+ width:100%; min-width:0; padding:10px 12px; border:1px solid var(--card-control);
+ background:var(--mba-surface); border-radius:8px; color:var(--card-ink); font:inherit;
+}
+#tarefas .quick-decision input[type=date] { max-width:240px; }

@@ -5,6 +5,8 @@ export const DEADLINE_CATALOG = [
   { id: 'defesa', label: 'Validação de Defesa', manual: true },
   { id: 'encerramento', label: 'Fluxo de Encerramento', manual: true },
   { id: 'comprovante_pagamento', label: 'Validação de Pagamento', manual: true },
+  { id: 'registro_pagamento', label: 'Registro de Pagamento', manual: true },
+  { id: 'registro_obf', label: 'Obrigação de Fazer', manual: true },
   { id: 'motivo_derrota', label: 'Cadastro de Motivo Derrota', manual: true },
   { id: 'acordos', label: 'Saneamento de Acordos', manual: true },
   { id: 'conferencia_cadastral', label: 'Conferência Cadastral', manual: true },
